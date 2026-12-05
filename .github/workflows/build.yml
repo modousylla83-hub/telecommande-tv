@@ -25,6 +25,7 @@ jobs:
 
       - name: Fabriquer l'APK
         run: |
+          cp docs/index.html app/src/main/assets/index.html
           gradle :helper:assembleDebug --no-daemon --stacktrace
           mkdir -p app/src/main/assets
           cp helper/build/outputs/apk/debug/helper-debug.apk app/src/main/assets/boxhelper.apk

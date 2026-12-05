@@ -60,7 +60,46 @@ class MainActivity : Activity() {
         web.webChromeClient = WebChromeClient()
         web.addJavascriptInterface(Bridge(), "Android")
         setContentView(web)
-        web.loadUrl("file:///android_asset/index.html")
+        loadUi()
+    }
+
+    /** L'écran vient d'Internet (toujours à jour) ; sans Internet, la dernière copie gardée, sinon celle de l'appli. */
+    private fun loadUi() {
+        Thread {
+            val cache = File(filesDir, "ui.html")
+            fun get(u: String, accept: String?): String? = try {
+                val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 4000; c.readTimeout = 6000
+                if (accept != null) c.setRequestProperty("Accept", accept)
+                try { if (c.responseCode == 200) c.inputStream.readBytes().toString(Charsets.UTF_8) else null } finally { c.disconnect() }
+            } catch (_: Exception) { null }
+            val fresh = get("https://api.github.com/repos/modousylla83-hub/telecommande-tv/contents/docs/index.html?ref=main",
+                            "application/vnd.github.raw")
+                ?: get("https://raw.githubusercontent.com/modousylla83-hub/telecommande-tv/main/docs/index.html?t=" + System.currentTimeMillis(), null)
+            val html = fresh?.takeIf { it.contains("<html") && it.contains("Android") }
+            if (html != null) try { cache.writeText(html) } catch (_: Exception) {}
+            val use = html ?: (if (cache.exists()) cache.readText() else null)
+            runOnUiThread {
+                if (use != null) web.loadDataWithBaseURL("file:///android_asset/", use, "text/html", "utf-8", null)
+                else web.loadUrl("file:///android_asset/index.html")
+            }
+            checkUpdate()
+        }.start()
+    }
+
+    /** Nouvelle version de l'appli ? (rare : seulement pour les changements profonds) */
+    private fun checkUpdate() {
+        try {
+            val c = java.net.URL("https://api.github.com/repos/modousylla83-hub/telecommande-tv/releases/latest").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 4000; c.readTimeout = 6000
+            val tag = try { if (c.responseCode == 200) JSONObject(c.inputStream.readBytes().toString(Charsets.UTF_8)).optString("tag_name") else "" } finally { c.disconnect() }
+            val mine = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+            fun n(v: String) = v.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
+            val a = n(tag); val b = n(mine)
+            val newer = a.size >= 2 && b.size >= 2 && (a[0] > b[0] || (a[0] == b[0] && a[1] > b[1]))
+            Thread.sleep(2500)
+            js("onVersion", JSONObject().put("mine", mine).put("latest", tag.removePrefix("v")).put("newer", newer))
+        } catch (_: Exception) {}
     }
 
     override fun onResume() {
@@ -463,6 +502,12 @@ class MainActivity : Activity() {
                 }
                 js("onChan", JSONObject().put("num", num).put("name", name).put("ok", x.contains("<hierarchy")))
             }
+        }
+
+        /** Ouvre la page de téléchargement de la dernière version. */
+        @JavascriptInterface fun update() {
+            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://github.com/modousylla83-hub/telecommande-tv/releases/latest/download/TelecommandeTV.apk")))
         }
 
         @JavascriptInterface fun apps() { loadApps(false) }

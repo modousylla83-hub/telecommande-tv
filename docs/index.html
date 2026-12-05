@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Télécommande TV</title>
+<style>
+:root{
+  --bg1:#070B1A; --bg2:#12183A; --card:#181F45; --card2:#1F2858; --line:rgba(255,255,255,.07);
+  --text:#F2F4FF; --sub:#9AA3CC; --mint:#00E5A0; --cyan:#00B8FF; --violet:#8B5CFF;
+  --pink:#FF4D8D; --orange:#FF9F1C; --yellow:#FFD23F;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;touch-action:manipulation;overscroll-behavior:none;height:100%;background:var(--bg1);color:var(--text);
+  font-family:system-ui,-apple-system,"Google Sans","Roboto",sans-serif;overflow:hidden}
+body{background:radial-gradient(120% 70% at 50% 0%,var(--bg2) 0%,var(--bg1) 70%)}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+svg{display:block}
+.app{position:absolute;inset:0;display:flex;flex-direction:column}
+.page{flex:1;overflow-y:auto;padding:18px 18px 110px;display:none}
+.page.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* En-tête */
+.top{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 18px}
+.top h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.3px}
+.pill{display:inline-flex;align-items:center;gap:7px;margin-top:5px;font-size:13px;color:var(--sub);
+  background:rgba(255,255,255,.05);border:1px solid var(--line);padding:4px 11px 4px 9px;border-radius:99px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sub)}
+.dot.ok{background:var(--mint);box-shadow:0 0 10px var(--mint)}
+.dot.wait{background:var(--yellow);animation:blink 1s infinite}
+.dot.bad{background:var(--pink)}
+@keyframes blink{50%{opacity:.3}}
+.power{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(145deg,#FF4D8D,#FF7A59);box-shadow:0 8px 24px rgba(255,77,141,.35)}
+.power:active{transform:scale(.92)}
+
+/* Boutons ronds */
+.row{display:flex;gap:12px;justify-content:space-between}
+.tile{flex:1;will-change:transform;touch-action:none;height:62px;border-radius:20px;background:var(--card);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  font-size:11.5px;color:var(--sub);transition:transform .08s,background .15s}
+.tile svg{color:var(--text)}
+.tile:active,.tile.press{transform:scale(.94);background:var(--card2)}
+
+/* Croix directionnelle */
+.padwrap{display:flex;justify-content:center;margin:24px 0 18px}
+.ring{width:272px;height:272px;border-radius:50%;padding:4px;
+  background:conic-gradient(from 210deg,var(--mint),var(--cyan),var(--violet),var(--pink),var(--mint));
+  box-shadow:0 18px 50px rgba(0,184,255,.15)}
+.dpad{position:relative;width:100%;height:100%;border-radius:50%;
+  background:radial-gradient(circle at 50% 35%,#1E2654,#141A3C);overflow:hidden}
+.dz{position:absolute;touch-action:none;display:grid;place-items:center;color:var(--sub);transition:color .1s,background .1s}
+.dz.press{color:var(--text);background:rgba(255,255,255,.06)}
+.dz.up{top:0;left:25%;width:50%;height:30%}
+.dz.down{bottom:0;left:25%;width:50%;height:30%}
+.dz.left{left:0;top:25%;width:30%;height:50%}
+.dz.right{right:0;top:25%;width:30%;height:50%}
+.okbtn{position:absolute;left:50%;top:50%;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;
+  background:linear-gradient(145deg,var(--mint),var(--cyan));color:var(--bg1);font-weight:800;font-size:20px;
+  box-shadow:0 10px 30px rgba(0,229,160,.35),inset 0 2px 0 rgba(255,255,255,.35);transition:transform .08s}
+.okbtn.press{transform:scale(.93)}
+
+/* Pavé tactile */
+.touch{width:272px;height:272px;border-radius:36px;position:relative;overflow:hidden;
+  background:linear-gradient(160deg,#1E2654,#141A3C);border:1px solid var(--line);
+  display:grid;place-items:center;color:var(--sub);font-size:13px;text-align:center;line-height:1.5}
+.touch .hint svg{margin:0 auto 8px;opacity:.6}
+.ripple{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,229,160,.45),transparent 70%);pointer-events:none;animation:rip .45s ease-out forwards}
+@keyframes rip{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
+
+.seg{display:flex;margin:0 auto 18px;width:210px;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  border-radius:99px;padding:4px}
+.seg button{flex:1;padding:8px 0;border-radius:99px;font-size:13px;color:var(--sub);font-weight:600}
+.seg button.on{background:var(--card2);color:var(--text)}
+
+/* Volume / médias */
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.vol{flex:1.6;display:flex;align-items:center;justify-content:space-between;height:62px;border-radius:20px;
+  background:var(--card);border:1px solid var(--line);padding:0 6px}
+.vol button{width:50px;height:50px;border-radius:16px;display:grid;place-items:center}
+.vol button:active{background:var(--card2)}
+.vol span{font-size:12px;color:var(--sub)}
+.media{display:flex;justify-content:space-around;align-items:center;height:66px;border-radius:22px;
+  background:var(--card);border:1px solid var(--line);margin-bottom:12px}
+.media button{width:56px;height:50px;border-radius:16px;display:grid;place-items:center}
+.media button:active{background:var(--card2)}
+.media .play{width:58px;height:58px;border-radius:50%;background:linear-gradient(145deg,var(--violet),var(--cyan));
+  box-shadow:0 8px 22px rgba(139,92,255,.35)}
+
+h2{font-size:15px;font-weight:700;margin:22px 4px 12px;color:var(--text)}
+h2 small{color:var(--sub);font-weight:500;font-size:12px;margin-left:6px}
+
+/* Favoris */
+.favs{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.favs::-webkit-scrollbar{display:none}
+.fav{flex:0 0 74px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11.5px;color:var(--sub)}
+.fav .ic{width:58px;height:58px}
+.fav:active .ic{transform:scale(.92)}
+.empty{font-size:13px;color:var(--sub);background:var(--card);border:1px dashed rgba(255,255,255,.12);
+  border-radius:18px;padding:14px;text-align:center}
+
+/* Icône d'appli */
+.ic{border-radius:18px;display:grid;place-items:center;font-weight:800;font-size:22px;color:#fff;
+  box-shadow:0 6px 16px rgba(0,0,0,.3);transition:transform .08s}
+
+/* Applis */
+.search{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);
+  border-radius:16px;padding:0 14px;height:50px;margin-bottom:14px;color:var(--sub)}
+.search input{flex:1;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:15px;user-select:text}
+.chips{display:flex;gap:8px;margin-bottom:16px}
+.chip{padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--sub)}
+.chip.on{background:linear-gradient(145deg,var(--mint),var(--cyan));color:var(--bg1);font-weight:700;border-color:transparent}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 12px}
+.app-t.card16{background:none;border:0;padding:0;align-items:stretch;border-radius:0}
+.app-t.card16:active{background:none}
+.card16{display:flex;flex-direction:column;gap:7px;text-align:left;position:relative}
+.card16 .pic{width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;position:relative;
+  background:var(--card);border:1px solid var(--line);display:grid;place-items:center;transition:transform .1s,box-shadow .15s}
+.card16 .pic img.bn{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card16 .pic .blur{position:absolute;inset:-20%;width:140%;height:140%;object-fit:cover;filter:blur(22px) saturate(1.4);opacity:.55}
+.card16 .pic img.ico{position:relative;width:54px;height:54px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.card16:active .pic{transform:scale(.96);box-shadow:0 0 0 2px var(--mint)}
+.card16 b{font-size:12.5px;font-weight:600;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card16 .star{position:absolute;top:7px;right:8px;z-index:2;color:var(--yellow);font-size:13px;text-shadow:0 1px 4px #000}
+.card16 .mob{position:absolute;top:7px;left:8px;z-index:2;font-size:9.5px;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px}
+.loading{grid-column:1/-1;font-size:12.5px;color:var(--sub);display:flex;align-items:center;gap:8px;margin:-4px 2px 4px}
+.loading i{width:12px;height:12px;border-radius:50%;border:2px solid var(--mint);border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ic img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.ic.real{background:none!important;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.app-t{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 8px 12px;
+  display:flex;flex-direction:column;align-items:center;gap:10px;position:relative}
+.app-t:active{background:var(--card2)}
+.app-t .ic{width:56px;height:56px}
+.app-t b{font-size:12.5px;font-weight:600;text-align:center;line-height:1.25;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.app-t .star{position:absolute;top:8px;right:9px;color:var(--yellow);font-size:13px}
+.app-t .mob{position:absolute;top:8px;left:9px;font-size:9.5px;color:var(--sub);background:rgba(255,255,255,.06);
+  padding:2px 6px;border-radius:6px}
+
+/* Connexion */
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;margin-bottom:14px}
+.status{display:flex;align-items:center;gap:14px}
+.status .big{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;flex:none}
+.status b{display:block;font-size:16px}
+.status span{font-size:13px;color:var(--sub)}
+.step{display:flex;gap:12px;margin:12px 0;font-size:14px;line-height:1.45;color:#D7DCF5}
+.step i{flex:none;width:26px;height:26px;border-radius:50%;font-style:normal;font-weight:800;font-size:13px;
+  display:grid;place-items:center;background:var(--card2);color:var(--mint)}
+.code{display:flex;gap:8px;justify-content:center;margin:16px 0 6px}
+.code input{width:44px;height:56px;border-radius:14px;border:1px solid var(--line);background:var(--bg1);
+  color:var(--text);font-size:24px;font-weight:800;text-align:center;outline:0;user-select:text}
+.code input:focus{border-color:var(--mint);box-shadow:0 0 0 3px rgba(0,229,160,.2)}
+.btn{width:100%;height:54px;border-radius:18px;font-weight:800;font-size:16px;color:var(--bg1);margin-top:14px;
+  background:linear-gradient(135deg,var(--mint),var(--cyan));box-shadow:0 10px 26px rgba(0,229,160,.25)}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.5}
+.btn.ghost{background:rgba(255,255,255,.05);color:var(--text);box-shadow:none;border:1px solid var(--line)}
+.msg{font-size:13px;color:var(--sub);text-align:center;margin-top:12px;min-height:18px}
+.msg.err{color:var(--pink)} .msg.good{color:var(--mint)}
+details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;list-style:none;text-align:center}
+.field{display:flex;gap:8px;margin-top:10px}
+.field input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--bg1);
+  color:var(--text);padding:0 12px;font-size:15px;outline:0;user-select:text}
+.link{display:block;margin:18px auto 0;font-size:13px;color:var(--pink)}
+
+/* Barre du bas */
+.nav{position:absolute;left:14px;right:14px;bottom:14px;height:70px;border-radius:24px;display:flex;
+  background:rgba(24,31,69,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.4);padding:6px}
+.nav button{flex:1;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;font-size:11.5px;color:var(--sub);font-weight:600}
+.nav button.on{color:var(--text);background:rgba(255,255,255,.06)}
+.nav button.on svg{color:var(--mint)}
+
+/* Feuilles du bas */
+.veil{position:absolute;inset:0;background:rgba(3,5,14,.6);opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
+.veil.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--bg2);border-radius:28px 28px 0 0;
+  padding:12px 18px 26px;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);
+  border-top:1px solid var(--line)}
+.sheet.on{transform:none}
+.grab{width:42px;height:5px;border-radius:9px;background:rgba(255,255,255,.18);margin:0 auto 14px}
+.sheet h3{margin:0 0 14px;font-size:17px}
+.kb{display:flex;gap:8px}
+.kb input{flex:1;min-width:0;height:54px;border-radius:16px;border:1px solid var(--line);background:var(--card);
+  color:var(--text);padding:0 14px;font-size:16px;outline:0;user-select:text}
+.kb button{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line)}
+.kb .send{background:linear-gradient(145deg,var(--mint),var(--cyan));color:var(--bg1);border:0}
+.shot{width:100%;aspect-ratio:16/9;border-radius:16px;background:var(--card) center/cover no-repeat;
+  display:grid;place-items:center;color:var(--sub);font-size:13px;border:1px solid var(--line)}
+.two{display:flex;gap:10px}
+.two .btn{margin-top:14px}
+.toast{position:absolute;left:50%;bottom:100px;transform:translate(-50%,20px);opacity:0;z-index:9;
+  background:#fff;color:var(--bg1);font-weight:700;font-size:14px;padding:11px 18px;border-radius:99px;
+  transition:all .25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.away{display:none;margin-bottom:14px}
+.away.on{display:block}
+.banner{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,rgba(255,77,141,.18),rgba(255,159,28,.12));
+  border:1px solid rgba(255,77,141,.3);border-radius:18px;padding:12px 14px;font-size:13px;line-height:1.4}
+.banner b{display:block;font-size:14px}
+.banner.info{background:linear-gradient(135deg,rgba(0,184,255,.16),rgba(139,92,255,.12));border-color:rgba(0,184,255,.3)}
+
+/* Écran télécommande : le plus utilisé en bas, sous le pouce */
+.page.remote.on{display:flex;flex-direction:column;padding-bottom:104px}
+.remote .top{margin-bottom:12px}
+.spacer{flex:1;min-height:8px}
+.mini{display:flex;gap:8px;margin-top:12px}
+.mini button{flex:1;height:58px;border-radius:18px;background:var(--card);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10.5px;color:var(--sub);touch-action:none}
+.mini button svg{color:var(--text)}
+.mini button:active,.mini button.press{background:var(--card2);transform:scale(.94)}
+.mini.wide{margin:14px 0}
+.remote .favs .fav{flex:0 0 62px;font-size:10.5px;gap:5px}
+.remote .favs .fav .ic{width:48px!important;height:48px!important;font-size:18px;border-radius:15px}
+.remote .favs .empty{padding:10px;font-size:12px}
+.remote .media{height:58px;margin:0 0 6px}
+.remote .media .play{width:50px;height:50px}
+.remote .padwrap{margin:10px 0 14px}
+.remote .ring,.remote .touch{width:258px;height:258px}
+.thumb{margin-bottom:12px}
+.thumb .tile{height:60px}
+.tile.home{background:linear-gradient(145deg,#232C63,#1A2150)}
+.tile.home svg{color:var(--mint)}
+.bar{margin-bottom:0}
+.bar .mute{flex:1}
+/* Feuille Plus */
+.moregrid{display:flex;gap:12px}
+.numpad{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.k{height:50px;border-radius:15px;background:var(--card);border:1px solid var(--line);font-size:20px;font-weight:700;touch-action:none}
+.k.sm{font-size:12px;color:var(--sub);font-weight:600}
+.k:active,.k.press{background:var(--card2);transform:scale(.94)}
+.side{width:72px}
+.chan{height:100%;border-radius:20px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;
+  align-items:center;justify-content:space-between;padding:6px 0;font-size:11px;color:var(--sub)}
+.chan button{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;color:var(--text);touch-action:none}
+.chan button:active,.chan button.press{background:var(--card2)}
+.colors{display:flex;gap:10px;margin-top:12px}
+.colors button{flex:1;height:34px;border-radius:12px;background:var(--card);border:1px solid var(--line);position:relative;touch-action:none}
+.colors button::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.colors button:active,.colors button.press{background:var(--card2)}
+.shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shortcuts button{height:48px;border-radius:15px;background:#F4F1EA;color:var(--c);font-weight:800;font-size:15px}
+.shortcuts button:active{transform:scale(.96)}
+#moreSheet{max-height:92%;overflow-y:auto}
+
+/* Écran TV */
+.page.tvp.on{display:flex;flex-direction:column;padding-bottom:104px}
+.openbtn{display:flex;align-items:center;gap:6px;height:44px;padding:0 16px;border-radius:99px;font-weight:700;font-size:14px;
+  color:var(--bg1);background:linear-gradient(135deg,var(--mint),var(--cyan))}
+.openbtn:active{transform:scale(.95)}
+.nowcard{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,rgba(139,92,255,.25),rgba(0,184,255,.15));
+  border:1px solid rgba(139,92,255,.35);border-radius:18px;padding:12px 14px;margin-bottom:12px}
+.nowcard small{display:block;font-size:11px;color:var(--sub)} .nowcard b{font-size:15px}
+.eq{display:flex;gap:3px;align-items:flex-end;height:20px}
+.eq i{width:4px;background:var(--mint);border-radius:2px;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
+@keyframes eq{0%,100%{height:5px}50%{height:20px}}
+.tsearch{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:0 6px 0 14px;height:56px;color:var(--sub)}
+.tsearch input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:15px;user-select:text}
+.tsearch button{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--bg1);background:linear-gradient(145deg,var(--mint),var(--cyan))}
+.hhead{display:flex;justify-content:space-between;align-items:center;margin:16px 4px 8px}
+.hhead b{font-size:14px} .hhead button{font-size:12px;color:var(--sub)}
+.hist{display:flex;flex-direction:column;gap:8px;max-height:30vh;overflow-y:auto}
+.hi{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;text-align:left}
+.hi:active{background:var(--card2)}
+.hi .hic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;font-size:13px;font-weight:800}
+.hi b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hi small{font-size:11.5px;color:var(--sub)}
+.hi>div{flex:1;min-width:0}
+.hi .pin{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:18px;color:var(--sub);flex:none}
+.hi .pin.on{color:var(--yellow)}
+.pins{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pinb{height:64px;border-radius:18px;padding:0 14px;text-align:left;font-size:15px;font-weight:700;color:var(--text);
+  background:linear-gradient(135deg,rgba(0,229,160,.18),rgba(0,184,255,.12));border:1px solid rgba(0,229,160,.3);
+  display:flex;align-items:center;gap:10px;touch-action:manipulation}
+.pinb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinb i{font-style:normal;min-width:32px;padding:0 5px;height:32px;font-weight:800;font-size:11px!important;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(0,229,160,.2);color:var(--mint);font-size:13px}
+.pinb:active{transform:scale(.96)}
+.tvpad{display:flex;gap:12px}
+.chcol{width:118px;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;
+  background:linear-gradient(180deg,#232C63,#1A2150);border:1px solid var(--line)}
+.chb{flex:1;height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700;color:var(--text);touch-action:none}
+.chb:first-child{border-bottom:1px solid var(--line)}
+.chb svg{color:var(--mint)}
+.chb:active,.chb.press{background:rgba(255,255,255,.07)}
+.tvmid{flex:1;display:flex;flex-direction:column;gap:12px}
+.two2{display:flex;gap:12px;flex:1}
+.tbig{flex:1;border-radius:22px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:5px;font-size:12px;color:var(--sub);min-height:88px;touch-action:none}
+.tbig svg,.tbig b{color:var(--text)}
+.tbig:active,.tbig.press{background:var(--card2);transform:scale(.96)}
+.tbig.ok2{min-height:84px;background:linear-gradient(145deg,var(--mint),var(--cyan));color:var(--bg1);font-weight:700;font-size:13px}
+.tbig.ok2 svg{color:var(--bg1)}
+.screen{margin-top:10px}
+.seebtn,#tvScreen{display:none!important}
+.seebtn{margin-top:10px;height:44px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);
+  font-size:13.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.seebtn svg{color:var(--mint)} .seebtn:active{background:var(--card2)}
+.scr{position:relative;width:100%;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line);
+  display:grid;place-items:center;color:var(--sub);font-size:13px;touch-action:manipulation}
+.scr img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:none}
+.scr.load::after{content:"";position:absolute;top:10px;right:10px;width:14px;height:14px;border-radius:50%;border:2px solid var(--mint);border-right-color:transparent;animation:spin .8s linear infinite}
+.tapdot{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;border:3px solid var(--mint);box-shadow:0 0 18px var(--mint);opacity:0;pointer-events:none}
+.tapdot.on{animation:tapd .6s ease-out}
+@keyframes tapd{from{opacity:1;transform:scale(.5)}to{opacity:0;transform:scale(1.3)}}
+.scrbar{display:flex;justify-content:space-between;align-items:center;margin:6px 4px 0}
+.scrbar small{font-size:11.5px;color:var(--sub)} .scrbar button{font-size:12.5px;color:var(--mint);font-weight:700}
+.numshow{height:60px;border-radius:16px;background:var(--bg1);border:1px solid var(--line);display:grid;place-items:center;font-size:30px;font-weight:800;letter-spacing:4px}
+.nav button{font-size:10.5px}
+.upd{position:absolute;left:14px;right:14px;top:14px;z-index:8;display:none;align-items:center;gap:10px;padding:12px 12px 12px 16px;
+  border-radius:18px;background:linear-gradient(135deg,#1E2A66,#2A1F5E);border:1px solid rgba(139,92,255,.5);box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.upd.on{display:flex} .upd div{flex:1;font-size:12.5px;color:var(--sub)} .upd b{display:block;color:var(--text);font-size:14px}
+.upd #updBtn{height:40px;padding:0 14px;border-radius:12px;font-weight:800;color:var(--bg1);background:linear-gradient(135deg,var(--mint),var(--cyan))}
+.upd #updX{width:32px;height:40px;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ======== TÉLÉCOMMANDE ======== -->
+<section class="page on remote" id="p-remote">
+  <div class="top">
+    <div>
+      <h1>Télécommande</h1>
+      <div class="pill"><span class="dot" id="dot"></span><span id="st">Recherche…</span></div>
+    </div>
+    <button class="power" data-key="26" aria-label="Marche / Arrêt">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>
+    </button>
+  </div>
+
+  <div class="away" id="away"></div>
+
+  <div class="favs" id="favs"></div>
+
+  <div class="mini">
+    <button id="kbBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>Clavier</button>
+    <button id="shotBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Capture</button>
+    <button data-cmd="am start -a android.settings.SETTINGS"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Réglages</button>
+    <button id="modeBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.7-2.3L4 15.5a1.6 1.6 0 0 1 2.4-2L9 15"/></svg><span id="modeTxt">Glisser</span></button>
+    <button id="moreBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>Plus</button>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="media">
+    <button data-key="89" data-rep="1" aria-label="Reculer"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12l-8.5-6L11 6zm9.5 0v12L12 12l8.5-6z"/></svg></button>
+    <button class="play" data-key="85" aria-label="Lecture / Pause"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+    <button data-key="90" data-rep="1" aria-label="Avancer"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8.5-6L13 6zM3.5 6v12L12 12 3.5 6z"/></svg></button>
+  </div>
+
+  <div class="padwrap" id="padArea">
+    <div class="ring" id="ring">
+      <div class="dpad">
+        <button class="dz up" data-key="19" data-rep="1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
+        <button class="dz down" data-key="20" data-rep="1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button class="dz left" data-key="21" data-rep="1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button class="dz right" data-key="22" data-rep="1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button class="okbtn" data-key="23">OK</button>
+      </div>
+    </div>
+    <div class="touch" id="touch" style="display:none">
+      <div class="hint"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14M8 8l-3 4 3 4M16 8l3 4-3 4"/></svg>Glissez pour bouger<br>Touchez pour valider</div>
+    </div>
+  </div>
+
+  <div class="row thumb">
+    <button class="tile" data-key="4"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Retour</button>
+    <button class="tile home" data-key="3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</button>
+    <button class="tile" data-key="82"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+  </div>
+
+  <div class="bar">
+    <div class="vol">
+      <button data-key="25" data-rep="1" aria-label="Volume moins"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
+      <span>Volume</span>
+      <button data-key="24" data-rep="1" aria-label="Volume plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+    <button class="tile mute" data-key="164"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>Muet</button>
+  </div>
+</section>
+
+<!-- ======== TV (Vstro Player) ======== -->
+<section class="page tvp" id="p-tv">
+  <div class="top">
+    <div><h1 id="tvName">TV</h1><div class="pill"><span class="dot" id="tvDot"></span><span id="tvSt">…</span></div></div>
+    <button class="openbtn" id="tvOpen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14l12-7z"/></svg>Ouvrir</button>
+  </div>
+
+  <div class="nowcard" id="nowCard" style="display:none"><div class="eq"><i></i><i></i><i></i></div><div><small>En cours</small><b id="nowT"></b></div></div>
+
+  <div class="tsearch">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="tvQ" placeholder="Chercher une chaîne (ex. Canal+ Foot)" enterkeyhint="search">
+    <button id="tvGo" aria-label="Chercher"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+
+  <button class="seebtn" id="seeBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="13" rx="2.5"/><path d="M8 21h8"/></svg><span id="seeTxt">Voir l'écran de la télé</span></button>
+  <div class="screen" id="tvScreen" style="display:none">
+    <div class="scr" id="scr"><span id="scrMsg">Touchez pour voir l'écran de la télé</span><img id="scrImg" alt=""><div class="tapdot" id="tapDot"></div></div>
+    <div class="scrbar"><small>Touchez l'image pour choisir sur la télé</small><button id="scrRef">↻ Actualiser</button></div>
+  </div>
+
+  <div class="hhead" id="pinHead" style="display:none"><b>Mes chaînes</b><small style="color:var(--sub);font-size:11.5px">appui long pour retirer</small></div>
+  <div class="pins" id="pins"></div>
+
+  <div class="hhead"><b>Historique</b><button id="hClear">Effacer</button></div>
+  <div class="hist" id="hist"></div>
+
+  <div class="spacer"></div>
+
+  <div class="tvpad">
+    <div class="chcol">
+      <button class="chb" data-key="166" data-rep="1"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg><span>CH +</span></button>
+      <button class="chb" data-key="167" data-rep="1"><span>CH −</span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+    <div class="tvmid">
+      <button class="tbig ok2" data-key="23"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg>Liste</button>
+      <div class="two2">
+        <button class="tbig" id="numBtn"><b style="font-size:19px">123</b>Numéro</button>
+        <button class="tbig" data-key="4"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Retour</button>
+      </div>
+    </div>
+  </div>
+  <div class="bar" style="margin-top:12px">
+    <div class="vol">
+      <button data-key="25" data-rep="1" aria-label="Volume moins"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
+      <span>Volume</span>
+      <button data-key="24" data-rep="1" aria-label="Volume plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+    <button class="tile mute" data-key="164"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>Muet</button>
+  </div>
+</section>
+
+<!-- ======== APPLIS ======== -->
+<section class="page" id="p-apps">
+  <div class="top"><div><h1>Applis de la box</h1><div class="pill" style="border:0;background:none;padding-left:0"><span id="appCount">Chargement…</span></div></div>
+    <button class="tile" id="reload" style="flex:none;width:52px;height:52px;border-radius:50%"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg></button>
+  </div>
+  <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Chercher une appli"></div>
+  <div class="chips"><button class="chip on" data-f="tv">Applis TV</button><button class="chip" data-f="all">Toutes</button><button class="chip" data-f="fav">★ Favoris</button></div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<!-- ======== CONNEXION ======== -->
+<section class="page" id="p-link">
+  <div class="top"><div><h1>Connexion</h1></div></div>
+  <div class="card status">
+    <div class="big" id="bigIc"></div>
+    <div><b id="bigT">…</b><span id="bigS"></span></div>
+  </div>
+
+  <div class="card" id="pairCard">
+    <h3 style="margin:2px 0 6px;font-size:16px">Associer la box</h3>
+    <div style="font-size:13px;color:var(--sub)">À faire une seule fois.</div>
+    <div class="step"><i>1</i><span>Sur la télé : <b>Paramètres → Préférences de l'appareil → Options pour les développeurs → Débogage sans fil</b>.</span></div>
+    <div class="step"><i>2</i><span>Choisissez <b>« Associer l'appareil avec un code »</b>. Un code à 6 chiffres s'affiche.</span></div>
+    <div class="step"><i>3</i><span>Tapez ce code ici, puis <b>Associer</b>.</span></div>
+    <div class="code" id="code">
+      <input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1">
+      <input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1">
+    </div>
+    <button class="btn" id="pairBtn">Associer</button>
+    <div class="msg" id="pairMsg"></div>
+    <details><summary>La box n'est pas trouvée ? Taper l'adresse</summary>
+      <div class="field"><input id="ip" placeholder="Adresse IP (ex. 192.168.1.197)" inputmode="decimal"><input id="port" placeholder="Port" inputmode="numeric" style="flex:.45"></div>
+      <div style="font-size:12px;color:var(--sub);margin-top:8px">L'adresse et le port sont écrits sous le code, sur la télé.</div>
+    </details>
+  </div>
+
+  <div class="card" style="font-size:13px;color:var(--sub);line-height:1.5">
+    <b style="color:var(--text);font-size:14px">Bon à savoir</b><br>
+    • La télécommande marche seulement sur le Wi-Fi de la maison.<br>
+    • Si la télé demande « Autoriser le débogage ? », cochez <b>Toujours autoriser</b>, puis OK.<br>• Le code se fait une seule fois. Si la box redémarre et que l'appli ne la trouve plus, réactivez <b>Débogage sans fil</b> : pas besoin de refaire le code.
+  </div>
+  <button class="btn ghost" id="retry">Rechercher la box</button>
+  <div id="verLine" style="text-align:center;font-size:12px;color:var(--sub);margin-top:14px"></div>
+  <button class="link" id="forget">Oublier cette box</button>
+</section>
+
+<nav class="nav">
+  <button class="on" data-p="remote"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="4"/><circle cx="12" cy="9" r="2.2"/><path d="M10 15h.01M14 15h.01M10 18h.01M14 18h.01"/></svg>Télécommande</button>
+  <button data-p="tv"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="m8 2.5 4 3.5 4-3.5"/></svg>TV</button>
+  <button data-p="apps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg>Applis</button>
+  <button data-p="link"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0"/><path d="M5.5 12a10 10 0 0 1 13 0"/><path d="M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>Connexion</button>
+</nav>
+
+<div class="veil" id="veil"></div>
+<div class="sheet" id="kbSheet">
+  <div class="grab"></div><h3>Écrire sur la télé</h3>
+  <div class="kb">
+    <input id="kbIn" placeholder="Tapez ici…" enterkeyhint="send">
+    <button data-key="67" aria-label="Effacer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-5 6M12 9l5 6"/></svg></button>
+    <button class="send" id="kbSend" aria-label="Envoyer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+  <div class="two"><button class="btn ghost" data-key="66">Entrée ↵</button><button class="btn ghost" data-key="84">Rechercher</button></div>
+</div>
+<div class="sheet" id="shotSheet">
+  <div class="grab"></div><h3>Écran de la télé</h3>
+  <div class="shot" id="shotImg">Capture en cours…</div>
+  <div class="two"><button class="btn ghost" id="shotAgain">Refaire</button><button class="btn" id="shotSave">Enregistrer</button></div>
+</div>
+<div class="sheet" id="appSheet">
+  <div class="grab"></div>
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px"><div id="asIc"></div><div><h3 id="asT" style="margin:0"></h3><div id="asP" style="font-size:12px;color:var(--sub);margin-top:3px;word-break:break-all"></div></div></div>
+  <div class="kb"><input id="asName" placeholder="Nom de l'appli"><button class="send" id="asSave" aria-label="Enregistrer le nom"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></button></div>
+  <div class="two"><button class="btn ghost" id="asFav"></button><button class="btn" id="asOpen">Ouvrir</button></div>
+</div>
+<div class="sheet" id="moreSheet">
+  <div class="grab"></div><h3>Plus de boutons</h3>
+  <div class="moregrid">
+    <div class="numpad"><button class="k" data-key="8">1</button><button class="k" data-key="9">2</button><button class="k" data-key="10">3</button><button class="k" data-key="11">4</button><button class="k" data-key="12">5</button><button class="k" data-key="13">6</button><button class="k" data-key="14">7</button><button class="k" data-key="15">8</button><button class="k" data-key="16">9</button><button class="k sm" data-key="175">CC</button><button class="k" data-key="7">0</button><button class="k sm" data-key="165">Info</button></div>
+    <div class="side">
+      <div class="chan"><button data-key="166" data-rep="1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button><span>Chaîne</span><button data-key="167" data-rep="1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div>
+    </div>
+  </div>
+  <div class="colors"><button data-key="183" style="--c:#FF4D6D"></button><button data-key="184" style="--c:#19D49A"></button><button data-key="185" style="--c:#FFC53D"></button><button data-key="186" style="--c:#3DA5FF"></button></div>
+  <div class="mini wide">
+    <button data-key="178"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M12 10v6M9 13l3 3 3-3"/></svg>Source</button>
+    <button data-key="170"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="m8 3 4 4 4-4"/></svg>TV direct</button>
+    <button data-key="172"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg>Guide</button>
+    <button data-key="187"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Récentes</button>
+  </div>
+  <div class="shortcuts">
+    <button data-app="com.google.android.youtube.tv" style="--c:#FF0033">YouTube</button>
+    <button data-app="com.netflix.ninja" style="--c:#E50914">NETFLIX</button>
+    <button data-app="com.amazon.amazonvideo.livingroom" style="--c:#1FA0F2">prime video</button>
+    <button data-app="com.android.vending" style="--c:#19D49A">Google Play</button>
+  </div>
+</div>
+<div class="sheet" id="numSheet">
+  <div class="grab"></div><h3>Aller à la chaîne</h3>
+  <div class="numshow" id="numShow">—</div>
+  <div class="numpad" style="margin-top:12px"><button class="k nk">1</button><button class="k nk">2</button><button class="k nk">3</button><button class="k nk">4</button><button class="k nk">5</button><button class="k nk">6</button><button class="k nk">7</button><button class="k nk">8</button><button class="k nk">9</button><button class="k sm" id="nDel">⌫</button><button class="k nk">0</button><button class="k sm" id="nGo" style="background:linear-gradient(145deg,var(--mint),var(--cyan));color:var(--bg1);font-size:15px">Aller</button></div>
+</div>
+<div class="upd" id="upd"><div><b>Nouvelle version</b><span id="updTxt"></span></div><button id="updBtn">Installer</button><button id="updX">✕</button></div>
+<div class="toast" id="toast"></div>
+</div>
+
+<script>
+const A = window.Android || { // aperçu hors téléphone
+  connect(){setTimeout(()=>onState({state:'ok',ip:'192.168.1.197'}),400)}, key(){}, longKey(){}, cmd(){}, text(){},
+  launch(){}, buzz(){}, forget(){}, saveShot(){return true}, shot(){}, digits(){}, tvSearch(){}, tap(){}, readChan(){setTimeout(()=>onChan({num:'4950',name:'FR| EUROSPORT 2 HD',ok:true}),200)},
+  now(){setTimeout(()=>onNow({pkg:'com.vstro.player',title:'FR| CANAL+ FOOT FHD'}),200)},
+  pair(){onPair({step:'Recherche de la box…'})},
+  apps(){setTimeout(()=>onApps({apps:[
+    {pkg:'org.xbmc.kodi',cmp:'org.xbmc.kodi/.Splash',tv:true},{pkg:'com.google.android.youtube.tv',cmp:'x/y',tv:true},
+    {pkg:'com.esaba.downloader',cmp:'x/y',tv:true},{pkg:'com.expressvpn.vpn',cmp:'x/y',tv:true},
+    {pkg:'org.zwanoo.android.speedtest',cmp:'x/y',tv:true},{pkg:'com.android.tv.settings',cmp:'x/y',tv:true},
+    {pkg:'com.netflix.ninja',cmp:'x/y',tv:true},{pkg:'com.google.android.apps.bard',cmp:'x/y',tv:false},
+    {pkg:'com.android.chrome',cmp:'x/y',tv:false}]}),300)}
+};
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},
+                set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
+let errMsg='', loadedOnce=false, busy=false, favs = store.get('favs', []), names = store.get('names', {}), apps = store.get('apps', []), filter='tv', connected=false;
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+
+/* ---- Pages ---- */
+function go(p){
+  $$('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));
+  $$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  if(p==='apps' && !loadedOnce){ loadedOnce=true; A.apps(); }
+  if(p==='tv'){ if(!apps.length&&!loadedOnce){loadedOnce=true;A.apps()} if(A.now) A.now(); readChan(300); }
+}
+$$('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+
+/* ---- Boutons de touches (avec répétition si on garde le doigt) ---- */
+function bindKey(el){
+  const fire=()=>{ if(el.dataset.cmd) A.cmd(el.dataset.cmd); else A.key(+el.dataset.key); A.buzz();
+    if(el.closest('#p-tv') && [166,167,23,19,20].includes(+el.dataset.key)) readChan(1400); };
+  let t1,t2;
+  const stop=()=>{clearTimeout(t1);clearInterval(t2);el.classList.remove('press')};
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault(); el.classList.add('press'); fire();
+    if(el.dataset.rep) t1=setTimeout(()=>t2=setInterval(fire,170),450);
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,stop));
+}
+$$('[data-key],[data-cmd]').forEach(bindKey);
+
+/* ---- Flèches / Glisser ---- */
+function mode(m){
+  $('#ring').style.display = m==='pad'?'':'none'; $('#touch').style.display = m==='touch'?'':'none';
+  $('#modeTxt').textContent = m==='pad'?'Glisser':'Flèches'; store.set('mode',m);
+}
+$('#modeBtn').onclick=()=>{ mode(store.get('mode','pad')==='pad'?'touch':'pad'); A.buzz() }; mode(store.get('mode','pad'));
+$('#moreBtn').onclick=()=>sheet('moreSheet');
+$$('.shortcuts [data-app]').forEach(b=>b.onclick=()=>{ A.launch(b.dataset.app); A.buzz(); sheet(null); toast('Ouverture de '+b.textContent) });
+(()=>{ const t=$('#touch'); let sx,sy,lx,ly,moved,acc;
+  t.addEventListener('pointerdown',e=>{sx=lx=e.clientX;sy=ly=e.clientY;moved=false;t.setPointerCapture(e.pointerId)});
+  t.addEventListener('pointermove',e=>{ if(sx==null) return;
+    const dx=e.clientX-lx, dy=e.clientY-ly, step=42;
+    if(Math.abs(dx)>=step||Math.abs(dy)>=step){
+      moved=true; if(Math.abs(dx)>Math.abs(dy)) A.key(dx>0?22:21); else A.key(dy>0?20:19);
+      A.buzz(); lx=e.clientX; ly=e.clientY; }
+  });
+  t.addEventListener('pointerup',e=>{
+    if(!moved){ A.key(23); A.buzz(); const r=t.getBoundingClientRect(), d=document.createElement('div');
+      d.className='ripple'; d.style.left=(e.clientX-r.left)+'px'; d.style.top=(e.clientY-r.top)+'px'; t.appendChild(d); setTimeout(()=>d.remove(),500); }
+    sx=null;
+  });
+})();
+
+/* ---- Feuilles ---- */
+function sheet(id){ $$('.sheet').forEach(s=>s.classList.toggle('on',s.id===id)); $('#veil').classList.toggle('on',!!id); }
+$('#veil').onclick=()=>sheet(null);
+window.onBack=()=>{ if($('.sheet.on')){sheet(null);return true} if(!$('#p-remote').classList.contains('on')){go('remote');return true} return false };
+$('#kbBtn').onclick=()=>{ sheet('kbSheet'); setTimeout(()=>$('#kbIn').focus(),250) };
+const sendText=()=>{ const v=$('#kbIn').value; if(v){A.text(v);A.buzz();$('#kbIn').value='';toast('Envoyé sur la télé')} };
+$('#kbSend').onclick=sendText; $('#kbIn').addEventListener('keydown',e=>{if(e.key==='Enter')sendText()});
+$('#shotBtn').onclick=()=>{ sheet('shotSheet'); takeShot() };
+function takeShot(){ shotFor='sheet'; const i=$('#shotImg'); i.style.backgroundImage=''; i.textContent='Capture en cours…'; A.shot(); }
+$('#shotAgain').onclick=takeShot;
+$('#shotSave').onclick=()=>toast(A.saveShot()?'Enregistrée dans la galerie':'Rien à enregistrer');
+let shotFor='sheet', tvW=1920, tvH=1080, shotT=null;
+let seeOn=false, chanT=null;
+function readChan(delay){ if(!A.readChan) return; clearTimeout(chanT); chanT=setTimeout(()=>A.readChan(), delay||1500) }
+window.onChan=r=>{
+  if(!r.name) return;
+  $('#nowCard').style.display=''; $('#nowT').textContent=r.num+' · '+r.name;
+  const key=r.name;
+  if(key!==lastNow){ lastNow=key; hist=hist.filter(h=>!(h.t==='watch'&&(h.v===r.name||h.n===r.num)));
+    hist.unshift({t:'watch',v:r.name,n:r.num,at:Date.now()}); hist=hist.slice(0,30); store.set('tvHist',hist); renderHist() }
+};
+function tvShot(delay){ if(!seeOn) return; clearTimeout(shotT); shotT=setTimeout(()=>{ shotFor='tv'; $('#scr').classList.add('load'); A.shot() }, delay||0) }
+$('#scr').addEventListener('click',e=>{
+  const img=$('#scrImg'); if(img.style.display!=='block'){ tvShot(0); return }
+  const r=$('#scr').getBoundingClientRect(), fx=(e.clientX-r.left)/r.width, fy=(e.clientY-r.top)/r.height;
+  A.tap(Math.round(fx*tvW), Math.round(fy*tvH)); A.buzz();
+  const d=$('#tapDot'); d.style.left=(fx*100)+'%'; d.style.top=(fy*100)+'%'; d.classList.remove('on'); void d.offsetWidth; d.classList.add('on');
+  tvShot(1600);
+});
+$('#scrRef').onclick=()=>tvShot(0);
+$('#seeBtn').onclick=()=>{ seeOn=!seeOn; $('#tvScreen').style.display=seeOn?'':'none';
+  $('#seeTxt').textContent=seeOn?'Cacher l\'écran':'Voir l\'écran de la télé'; if(seeOn) tvShot(0) };
+window.onShot=r=>{
+  if(shotFor==='tv'){ shotFor='sheet'; $('#scr').classList.remove('load');
+    if(r.ok){ tvW=r.w||1920; tvH=r.h||1080; const i=$('#scrImg'); i.src='data:image/jpeg;base64,'+r.b64; i.style.display='block'; $('#scrMsg').style.display='none' }
+    else toast('Capture impossible'); return }
+  const i=$('#shotImg'); if(r.ok){i.textContent='';i.style.backgroundImage='url(data:image/jpeg;base64,'+r.b64+')'} else i.textContent='Capture impossible' };
+
+/* ---- État de connexion ---- */
+const ST = {
+  ok:      ['ok','Connectée','#00E5A0','La box répond.'],
+  search:  ['wait','Recherche…','#FFD23F','Recherche de la box sur le Wi-Fi…'],
+  pair:    ['bad','Pas associée','#8B5CFF','Associez la box une seule fois (en bas).'],
+  notfound:['bad','Box introuvable','#FF9F1C','Activez « Débogage sans fil » sur la télé, puis touchez Rechercher.'],
+  away:    ['bad','Hors maison','#FF4D8D','Connectez le téléphone au Wi-Fi de la maison.'],
+};
+window.onState=s=>{
+  const d=ST[s.state]||ST.search; connected=s.state==='ok';
+  $('#dot').className='dot '+d[0]; $('#st').textContent=d[1];
+  $('#bigIc').style.background=d[2]+'26';
+  $('#bigIc').innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="'+d[2]+'" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8 21h8"/></svg>';
+  $('#bigT').textContent=d[1]; $('#bigS').textContent=(s.msg||d[3])+(s.ip&&s.state==='ok'?' · '+s.ip:'');
+  $('#pairCard').style.display = s.state==='ok' ? 'none' : '';
+  const w=$('#away');
+  if(s.state==='ok'||s.state==='search'){w.classList.remove('on')}
+  else { w.classList.add('on'); w.innerHTML='<div class="banner'+(s.state==='pair'?' info':'')+'"><div><b>'+d[1]+'</b>'+(s.msg||d[3])+'</div></div>';
+         w.onclick=()=>go('link'); }
+  if(connected && !loadedOnce){ loadedOnce=true; A.apps(); }
+};
+$('#retry').onclick=()=>{ A.connect(); toast('Recherche…') };
+$('#forget').onclick=()=>{ if(confirm('Oublier cette box ? Il faudra refaire le code.')) A.forget() };
+
+/* ---- Association ---- */
+const cells=$$('#code input');
+cells.forEach((c,i)=>{
+  c.addEventListener('input',()=>{ c.value=c.value.replace(/\D/g,'').slice(-1); if(c.value&&cells[i+1]) cells[i+1].focus() });
+  c.addEventListener('keydown',e=>{ if(e.key==='Backspace'&&!c.value&&cells[i-1]) cells[i-1].focus() });
+  c.addEventListener('paste',e=>{ const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);
+    if(t.length){e.preventDefault(); t.split('').forEach((ch,j)=>cells[j]&&(cells[j].value=ch)); cells[Math.min(t.length,5)].focus()} });
+});
+$('#pairBtn').onclick=()=>{
+  const code=cells.map(c=>c.value).join('');
+  if(code.length!==6){ const m=$('#pairMsg'); m.className='msg err'; m.textContent='Tapez les 6 chiffres affichés sur la télé.'; return }
+  $('#pairBtn').disabled=true; A.pair(code,$('#ip').value,$('#port').value);
+};
+window.onPair=r=>{
+  const m=$('#pairMsg');
+  if(r.step){ m.className='msg'; m.textContent=r.step; return }
+  $('#pairBtn').disabled=false;
+  if(r.ok){ m.className='msg good'; m.textContent='Box associée !'; cells.forEach(c=>c.value=''); toast('Box associée'); setTimeout(()=>go('remote'),900) }
+  else { m.className='msg err'; m.textContent=r.msg }
+};
+
+/* ---- Applis ---- */
+const KNOWN = {'org.xbmc.kodi':'Kodi','com.google.android.youtube.tv':'YouTube','com.google.android.youtube':'YouTube',
+  'com.esaba.downloader':'Downloader','com.android.tv.settings':'Paramètres','com.netflix.ninja':'Netflix',
+  'com.netflix.mediaclient':'Netflix','org.zwanoo.android.speedtest':'Speedtest','com.android.chrome':'Chrome',
+  'com.google.android.apps.bard':'Gemini','com.google.android.play.games':'Play Jeux','com.android.vending':'Play Store',
+  'com.google.android.youtube.tvmusic':'YouTube Music','com.amazon.amazonvideo.livingroom':'Prime Video',
+  'com.disney.disneyplus':'Disney+','tv.twitch.android.app':'Twitch','com.spotify.tv.android':'Spotify',
+  'com.android.documentsui':'Fichiers','com.google.android.gm':'Gmail','com.whatsapp':'WhatsApp'};
+const SKIP = new Set(['com','org','net','tv','android','app','apps','mobile','client','main','free','pro','google','www','io','me','livingroom']);
+function nameOf(a){
+  if(names[a.pkg]) return names[a.pkg]; if(a.label) return a.label; if(KNOWN[a.pkg]) return KNOWN[a.pkg];
+  if(/expressvpn/.test(a.pkg)) return 'ExpressVPN';
+  const parts=a.pkg.split('.').filter(p=>!SKIP.has(p.toLowerCase()));
+  const p=(parts[parts.length-1]||a.pkg).replace(/[_-]+/g,' ');
+  return p.charAt(0).toUpperCase()+p.slice(1);
+}
+const GR=[['#00E5A0','#00B8FF'],['#8B5CFF','#00B8FF'],['#FF4D8D','#FF9F1C'],['#FF9F1C','#FFD23F'],['#00B8FF','#6C63FF'],['#FF4D8D','#8B5CFF'],['#19D49A','#6C63FF']];
+function icon(a,size){
+  if(a.icon) return '<div class="ic real" style="'+(size?'width:'+size+'px;height:'+size+'px;':'')+'"><img src="'+a.icon+'" alt=""></div>';
+  let h=0; for(const ch of a.pkg) h=(h*31+ch.charCodeAt(0))>>>0;
+  const g=GR[h%GR.length], n=nameOf(a);
+  const ini=n.replace(/[^A-Za-z0-9À-ÿ+ ]/g,'').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+  return '<div class="ic" style="'+(size?'width:'+size+'px;height:'+size+'px;':'')+'background:linear-gradient(145deg,'+g[0]+','+g[1]+')">'+ini+'</div>';
+}
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+window.onApps=r=>{
+  apps=r.apps; busy=!!r.busy; errMsg=r.err||''; store.set('apps',apps); render(); renderFavs();
+};
+function render(){
+  const q=$('#q').value.trim().toLowerCase();
+  let list=apps.filter(a=> filter==='all' || (filter==='tv'?a.tv:favs.includes(a.pkg)));
+  if(q) list=list.filter(a=>nameOf(a).toLowerCase().includes(q)||a.pkg.includes(q));
+  list.sort((a,b)=>nameOf(a).localeCompare(nameOf(b),'fr'));
+  $('#appCount').textContent=apps.length?apps.length+' applis · touchez pour ouvrir':'Connectez la box pour voir les applis';
+  const tile=a=>{
+    const n=esc(nameOf(a));
+    let pic;
+    if(a.banner) pic='<img class="bn" src="'+a.banner+'" alt="">';
+    else if(a.icon) pic='<img class="blur" src="'+a.icon+'" alt=""><img class="ico" src="'+a.icon+'" alt="">';
+    else pic=icon(a,54);
+    return '<button class="app-t card16" data-pkg="'+esc(a.pkg)+'">'+(favs.includes(a.pkg)?'<span class="star">★</span>':'')+
+      (a.tv?'':'<span class="mob">mobile</span>')+'<div class="pic">'+pic+'</div><b>'+n+'</b></button>';
+  };
+  $('#grid').innerHTML=(busy?'<div class="loading"><i></i>Chargement des logos…</div>':'')+(errMsg?'<div class="loading" style="color:var(--pink)">'+esc(errMsg)+'</div>':'')+(list.map(tile).join('') ||
+    '<div class="empty" style="grid-column:1/-1">'+(filter==='fav'?'Pas encore de favoris. Gardez le doigt sur une appli.':'Aucune appli')+'</div>');
+  $$('#grid .app-t').forEach(b=>{
+    const a=apps.find(x=>x.pkg===b.dataset.pkg); let lp, long=false;
+    b.addEventListener('pointerdown',()=>{long=false;lp=setTimeout(()=>{long=true;A.buzz();appMenu(a)},550)});
+    ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(lp)));
+    b.addEventListener('click',()=>{ if(long) return; A.launch(a.cmp); A.buzz(); toast('Ouverture de '+nameOf(a)) });
+  });
+}
+let cur=null;
+function appMenu(a){
+  cur=a; $('#asIc').innerHTML=icon(a,56); $('#asT').textContent=nameOf(a); $('#asP').textContent=a.pkg;
+  $('#asName').value=nameOf(a); $('#asFav').textContent=favs.includes(a.pkg)?'★ Retirer des favoris':'☆ Ajouter aux favoris';
+  sheet('appSheet');
+}
+$('#asFav').onclick=()=>{ const f=favs.includes(cur.pkg); favs=f?favs.filter(p=>p!==cur.pkg):[...favs,cur.pkg]; store.set('favs',favs);
+  toast(f?'Retiré des favoris':'Ajouté aux favoris'); sheet(null); render(); renderFavs() };
+$('#asSave').onclick=()=>{ const v=$('#asName').value.trim(); if(v){names[cur.pkg]=v}else{delete names[cur.pkg]} store.set('names',names);
+  toast('Nom enregistré'); sheet(null); render(); renderFavs() };
+$('#asOpen').onclick=()=>{ A.launch(cur.cmp); A.buzz(); sheet(null); toast('Ouverture de '+nameOf(cur)) };
+function renderFavs(){
+  const list=favs.map(p=>apps.find(a=>a.pkg===p)).filter(Boolean);
+  $('#favs').innerHTML=list.length? list.map(a=>'<button class="fav" data-cmp="'+esc(a.cmp)+'">'+icon(a,58)+'<span>'+esc(nameOf(a))+'</span></button>').join('')
+    : '<div class="empty" style="flex:1">★ Vos applis favorites s\'afficheront ici (doigt appuyé sur une appli dans <b>Applis</b>).</div>';
+  $$('#favs .fav').forEach(b=>b.onclick=()=>{A.launch(b.dataset.cmp);A.buzz()});
+}
+$$('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;$$('.chip').forEach(x=>x.classList.toggle('on',x===c));render()});
+$('#q').oninput=render; $('#reload').onclick=()=>{(A.refreshApps||A.apps).call(A);toast('Mise à jour des logos…')};
+
+
+/* ---- Écran TV (Vstro Player) ---- */
+let hist=store.get('tvHist',[]), pins=store.get('tvPins',[]), lastNow='', tvApp=null;
+const pkey=h=>h.t+':'+h.v;
+function goItem(h){ A.buzz();
+  if(h.t==='num'){ A.digits(h.v); toast('Chaîne '+h.v); readChan(2600) }
+  else if(h.n){ A.digits(h.n); toast(h.v); readChan(2600) }
+  else doSearch(h.v) }
+function renderPins(){
+  $('#pinHead').style.display=pins.length?'':'none';
+  $('#pins').innerHTML=pins.map((h,i)=>'<button class="pinb" data-i="'+i+'"><i>'+(h.n||(h.t==='num'?'#':'▶'))+'</i><span>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</span></button>').join('');
+  $$('#pins .pinb').forEach(b=>{ const h=pins[+b.dataset.i]; let lp,long=false;
+    b.addEventListener('pointerdown',()=>{long=false;lp=setTimeout(()=>{long=true;A.buzz();pins=pins.filter(x=>pkey(x)!==pkey(h));store.set('tvPins',pins);renderPins();renderHist();toast('Retiré de Mes chaînes')},600)});
+    ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(lp)));
+    b.addEventListener('click',()=>{ if(!long) goItem(h) }); });
+}
+function findTv(){ return apps.find(a=>/vstro/i.test(a.pkg)||/vstro/i.test(nameOf(a))) || null }
+function addHist(type,v){ hist=hist.filter(h=>!(h.t===type&&h.v===v)); hist.unshift({t:type,v,at:Date.now()}); hist=hist.slice(0,30); store.set('tvHist',hist); renderHist() }
+function ago(t){ const m=Math.round((Date.now()-t)/60000); return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j' }
+function renderHist(){
+  const C={watch:['▶','#00E5A0'],search:['🔍','#00B8FF'],num:['#','#8B5CFF']};
+  $('#hist').innerHTML=hist.length?hist.map((h,i)=>'<button class="hi" data-i="'+i+'"><div class="hic" style="background:'+C[h.t][1]+'22;color:'+C[h.t][1]+'">'+C[h.t][0]+'</div><div><b>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</b><small>'+(h.t==='watch'?(h.n?'N° '+h.n+' · ':'')+'Regardé':h.t==='search'?'Recherche':'Numéro')+' · '+ago(h.at)+'</small></div><span class="pin'+(pins.some(p=>pkey(p)===pkey(h))?' on':'')+'" data-p="'+i+'">'+(pins.some(p=>pkey(p)===pkey(h))?'★':'☆')+'</span></button>').join('')
+    :'<div class="empty">Vos chaînes regardées et vos recherches s\'afficheront ici.</div>';
+  $$('#hist .hi').forEach(b=>b.onclick=e=>{ const h=hist[+b.dataset.i];
+    if(e.target.classList.contains('pin')){ const on=pins.some(p=>pkey(p)===pkey(h));
+      pins=on?pins.filter(p=>pkey(p)!==pkey(h)):[...pins,{t:h.t,v:h.v,n:h.n}]; store.set('tvPins',pins); A.buzz();
+      toast(on?'Retiré de Mes chaînes':'Ajouté à Mes chaînes'); renderPins(); renderHist(); return }
+    goItem(h) });
+}
+function doSearch(v){ v=(v||'').trim(); if(!v) return; A.tvSearch(v,true); addHist('search',v); toast('Recherche : '+v); tvShot(4500) }
+$('#tvGo').onclick=()=>{ doSearch($('#tvQ').value); $('#tvQ').value=''; $('#tvQ').blur() };
+$('#tvQ').addEventListener('keydown',e=>{ if(e.key==='Enter'){ doSearch($('#tvQ').value); $('#tvQ').value=''; $('#tvQ').blur() } });
+$('#hClear').onclick=()=>{ hist=[]; store.set('tvHist',hist); renderHist() };
+$('#tvOpen').onclick=()=>{ tvApp=findTv(); if(tvApp){ A.launch(tvApp.cmp); A.buzz(); toast('Ouverture de '+nameOf(tvApp)) } else toast('Vstro Player introuvable : ouvrez l\'onglet Applis une fois') };
+let num='';
+$('#numBtn').addEventListener('click',()=>{ num=''; $('#numShow').textContent='—'; sheet('numSheet') });
+$$('#numSheet .nk').forEach(b=>b.onclick=()=>{ if(num.length<5){ num+=b.textContent; $('#numShow').textContent=num; A.buzz() } });
+$('#nDel').onclick=()=>{ num=num.slice(0,-1); $('#numShow').textContent=num||'—' };
+$('#nGo').onclick=()=>{ if(!num) return; A.digits(num); sheet(null); toast('Chaîne '+num); readChan(2600) };
+window.onNow=r=>{
+  tvApp=findTv(); const isTv = tvApp && r.pkg===tvApp.pkg;
+  $('#tvName').textContent = tvApp? nameOf(tvApp) : 'TV';
+  $('#tvDot').className='dot '+(isTv?'ok':''); $('#tvSt').textContent = isTv?'Ouvert sur la télé':'Pas ouvert';
+  if(!isTv) $('#nowCard').style.display='none';
+};
+setInterval(()=>{ if(connected && document.visibilityState==='visible' && $('#p-tv').classList.contains('on') && A.now) A.now() },4000);
+renderHist(); renderPins();
+
+window.onVersion=v=>{
+  $('#verLine').textContent='Version '+v.mine+(v.newer?' · nouvelle version '+v.latest+' disponible':' · à jour');
+  if(v.newer && store.get('skipVer','')!==v.latest){ $('#updTxt').textContent='Version '+v.latest+' : un appui pour l\'installer.'; $('#upd').classList.add('on') }
+};
+$('#updBtn').onclick=()=>{ $('#upd').classList.remove('on'); if(A.update) A.update() };
+$('#updX').onclick=()=>{ $('#upd').classList.remove('on'); const t=$('#updTxt').textContent.match(/[0-9.]+/); if(t) store.set('skipVer',t[0]) };
+render(); renderFavs(); A.connect();
+</script>
+</body>
+</html>
