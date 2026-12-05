@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private var shellOut: OutputStream? = null
     private var lastShot: ByteArray? = null
     private var lastFail = 0L
+    private var fixTried = false
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,23 +108,27 @@ class MainActivity : Activity() {
         state("search")
         closeShell()
         try { adb.disconnect() } catch (_: Exception) {}
-        val ip = prefs.getString("ip", "") ?: ""
+        val saved = (prefs.getString("hosts", "") ?: "").split(" ").filter { it.isNotBlank() }
         val name = prefs.getString("name", "") ?: ""
-        val found = Finder.find(this, Finder.CONNECT, 6000) { it.host == ip || it.name == name }
-        val pick = found.firstOrNull { it.host == ip || it.name == name }
-            ?: found.singleOrNull()
+        val found = Finder.find(this, Finder.CONNECT, 6000) { f -> f.name == name || f.hosts.any { it in saved } }
+        val pick = found.firstOrNull { f -> f.name == name || f.hosts.any { it in saved } } ?: found.singleOrNull()
         val tries = mutableListOf<Pair<String, Int>>()
-        if (pick != null) tries.add(pick.host to pick.port)
+        // 1) port fixe 5555 si on l'a déjà mis ; 2) débogage sans fil trouvé ; 3) dernier port connu
+        val allHosts = Finder.sortHosts((pick?.hosts ?: emptyList()) + saved)
+        if (prefs.getBoolean("fixed", false)) allHosts.forEach { tries.add(it to 5555) }
+        pick?.hosts?.forEach { tries.add(it to pick.port) }
         val oldPort = prefs.getInt("port", 0)
-        if (ip.isNotEmpty() && oldPort > 0) tries.add(ip to oldPort)
-        if (ip.isNotEmpty()) tries.add(ip to 5555)
+        if (oldPort > 0) saved.forEach { tries.add(it to oldPort) }
         for ((h, p) in tries.distinct()) {
             try {
                 if (adb.connect(h, p)) {
-                    prefs.edit().putString("ip", h).putInt("port", p)
-                        .apply { if (pick != null && pick.host == h) putString("name", pick.name) }.apply()
+                    val keep = Finder.sortHosts(listOf(h) + (pick?.hosts ?: emptyList()) + saved).take(6)
+                    prefs.edit().putString("hosts", keep.joinToString(" ")).putString("ip", keep.first())
+                        .apply { if (p != 5555) putInt("port", p) }
+                        .apply { if (pick != null) putString("name", pick.name) }.apply()
                     openShell()
                     state("ok")
+                    if (p != 5555 && !fixTried) { fixTried = true; fixPort() }
                     return true
                 }
             } catch (e: AdbPairingRequiredException) {
@@ -137,6 +142,27 @@ class MainActivity : Activity() {
         lastFail = System.currentTimeMillis()
         state("notfound")
         return false
+    }
+
+    /** Met la box sur le port fixe 5555 (et, si la box le permet, pour toujours). */
+    private fun fixPort() {
+        try {
+            // si la box a les droits « root », le port reste après un redémarrage
+            shellOut?.write("su -c 'setprop persist.adb.tcp.port 5555' >/dev/null 2>&1\n".toByteArray()); shellOut?.flush()
+            prefs.edit().putBoolean("fixed", true).apply()
+        } catch (_: Exception) {}
+        Thread {
+            try {
+                Thread.sleep(800)
+                val s = adb.openStream("tcpip:5555")
+                try { s.openInputStream().read(ByteArray(256)) } catch (_: Exception) {}
+            } catch (_: Exception) {}
+            // la box redémarre son service : on se reconnecte tout seul
+            Thread.sleep(2500)
+            synchronized(lock) { closeShell(); try { adb.disconnect() } catch (_: Exception) {} }
+            lastFail = 0
+            work.execute { ensure(false) }
+        }.start()
     }
 
     private fun openShell() {
@@ -193,31 +219,37 @@ class MainActivity : Activity() {
             work.execute {
                 if (!onWifi()) { state("away"); return@execute }
                 js("onPair", JSONObject().put("step", "Recherche de la box…"))
-                var host = ipIn.trim()
-                var port = portIn.trim().toIntOrNull() ?: 0
-                if (host.isEmpty() || port == 0) {
-                    val f = Finder.find(this@MainActivity, Finder.PAIRING, 10000) { host.isEmpty() || it.host == host }
-                    val p = f.firstOrNull { host.isEmpty() || it.host == host }
-                    if (p == null) {
-                        js("onPair", JSONObject().put("ok", false).put("msg",
-                            "Box introuvable. Vérifiez que l'écran « Code d'association » est ouvert sur la télé, ou tapez l'adresse IP et le port."))
-                        return@execute
-                    }
-                    host = p.host; port = p.port
+                val manual = ipIn.trim()
+                val f = Finder.find(this@MainActivity, Finder.PAIRING, 10000) { manual.isEmpty() || manual in it.hosts }
+                val p = f.firstOrNull { manual.isEmpty() || manual in it.hosts } ?: f.firstOrNull()
+                val hosts = Finder.sortHosts(listOfNotNull(manual.takeIf { it.isNotEmpty() }) + (p?.hosts ?: emptyList()))
+                val port = portIn.trim().toIntOrNull() ?: p?.port ?: 0
+                if (hosts.isEmpty() || port == 0) {
+                    js("onPair", JSONObject().put("ok", false).put("msg",
+                        "Box introuvable. Vérifiez que l'écran « Code d'association » est ouvert sur la télé."))
+                    return@execute
                 }
-                js("onPair", JSONObject().put("step", "Association avec $host…"))
-                try {
-                    if (adb.pair(host, port, code.trim())) {
-                        prefs.edit().putBoolean("paired", true).putString("ip", host).remove("name").remove("port").apply()
-                        js("onPair", JSONObject().put("ok", true))
-                        Thread.sleep(1500)
-                        ensure(false)
-                    } else {
-                        js("onPair", JSONObject().put("ok", false).put("msg", "Code refusé. Réessayez avec le nouveau code affiché."))
+                var err = "Box injoignable depuis ce Wi-Fi."
+                for (host in hosts) {
+                    js("onPair", JSONObject().put("step", "Association…"))
+                    try {
+                        if (adb.pair(host, port, code.trim())) {
+                            prefs.edit().putBoolean("paired", true).putBoolean("fixed", false)
+                                .putString("hosts", hosts.joinToString(" ")).putString("ip", hosts.first())
+                                .remove("name").remove("port").apply()
+                            js("onPair", JSONObject().put("ok", true))
+                            Thread.sleep(1500)
+                            lastFail = 0
+                            ensure(false)
+                            return@execute
+                        } else { err = "Code refusé. Réessayez avec le nouveau code affiché."; break }
+                    } catch (e: Exception) {
+                        err = if ((e.message ?: "").contains("ENETUNREACH") || (e.message ?: "").contains("EHOSTUNREACH"))
+                            "Le téléphone ne voit pas la télé. Mettez les deux sur le même Wi-Fi."
+                        else "Échec : " + (e.message ?: e.javaClass.simpleName)
                     }
-                } catch (e: Exception) {
-                    js("onPair", JSONObject().put("ok", false).put("msg", "Échec : " + (e.message ?: e.javaClass.simpleName)))
                 }
+                js("onPair", JSONObject().put("ok", false).put("msg", err))
             }
         }
 

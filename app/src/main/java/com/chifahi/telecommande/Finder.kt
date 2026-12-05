@@ -10,7 +10,9 @@ import java.util.concurrent.TimeUnit
 /** Cherche la box sur le Wi-Fi (annonces mDNS du débogage sans fil). */
 object Finder {
 
-    data class Found(val name: String, val host: String, val port: Int)
+    data class Found(val name: String, val hosts: List<String>, val port: Int) {
+        val host: String get() = hosts.first()
+    }
 
     const val CONNECT = "_adb-tls-connect._tcp"
     const val PAIRING = "_adb-tls-pairing._tcp"
@@ -55,8 +57,14 @@ object Finder {
             override fun onServiceResolved(i: NsdServiceInfo) { q.offer(i) }
         })
         val r = q.poll(4, TimeUnit.SECONDS) as? NsdServiceInfo ?: return null
-        val host = r.host?.hostAddress ?: return null
-        if (host.contains(':')) return null // on garde l'IPv4
-        return Found(r.serviceName, host, r.port)
+        val addrs = if (android.os.Build.VERSION.SDK_INT >= 34) r.hostAddresses else listOfNotNull(r.host)
+        val hosts = sortHosts(addrs.mapNotNull { it.hostAddress })
+        if (hosts.isEmpty()) return null
+        return Found(r.serviceName, hosts, r.port)
     }
+
+    /** IPv4 d'abord, puis IPv6 locales (fd..), puis IPv6 publiques. Jamais fe80. */
+    fun sortHosts(list: List<String>): List<String> = list.map { it.substringBefore('%') }
+        .filter { !it.lowercase().startsWith("fe80") }.distinct()
+        .sortedBy { if (!it.contains(':')) 0 else if (it.lowercase().startsWith("fd")) 1 else 2 }
 }
