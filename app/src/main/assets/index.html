@@ -332,6 +332,11 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
 .sg:active{background:#28336c}
 .page.tvp.on>*{flex-shrink:0}
 .pins>*{min-width:0}
+.navstrip{display:flex;gap:6px;margin-top:10px;padding:6px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.navstrip button{flex:1;height:52px;border-radius:15px;display:grid;place-items:center;color:var(--text);touch-action:none}
+.navstrip button:active,.navstrip button.press{background:var(--card2);transform:scale(.94)}
+.navstrip .ns-ok{flex:1.3;background:linear-gradient(145deg,var(--mint),var(--cyan));color:var(--bg1);font-weight:800;font-size:16px}
+.navstrip .ns-back{color:var(--sub)}
 </style>
 </head>
 <body>
@@ -419,6 +424,15 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
   <div class="screen" id="tvScreen" style="display:none">
     <div class="scr" id="scr"><span id="scrMsg">Touchez pour voir l'écran de la télé</span><img id="scrImg" alt=""><div class="tapdot" id="tapDot"></div></div>
     <div class="scrbar"><small>Touchez l'image pour choisir sur la télé</small><button id="scrRef">↻ Actualiser</button></div>
+  </div>
+
+  <div class="navstrip">
+    <button data-key="4" class="ns-back" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button data-key="21" data-rep="1" aria-label="Gauche"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button data-key="19" data-rep="1" aria-label="Haut"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
+    <button data-key="23" class="ns-ok">OK</button>
+    <button data-key="20" data-rep="1" aria-label="Bas"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button data-key="22" data-rep="1" aria-label="Droite"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
 
   <div class="sugg" id="sugg"></div>
