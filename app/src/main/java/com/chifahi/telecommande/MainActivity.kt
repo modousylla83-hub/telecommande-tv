@@ -403,6 +403,45 @@ class MainActivity : Activity() {
             else run("monkey -p " + q(cmp) + " -c android.intent.category.LEANBACK_LAUNCHER 1 || monkey -p " + q(cmp) + " 1")
         }
 
+        /** Recherche dans l'appli ouverte : touche Recherche, texte, Entrée. */
+        @JavascriptInterface fun tvSearch(t: String, useKey: Boolean) {
+            val clean = Normalizer.normalize(t, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+                .replace(Regex("[^\\x20-\\x7E]"), "").trim()
+            if (clean.isEmpty()) return
+            val txt = "cmd input text " + q(clean.replace(" ", "%s"))
+            run(if (useKey) "cmd input keyevent 84; sleep 1; $txt; sleep 0.4; cmd input keyevent 66" else "$txt; sleep 0.3; cmd input keyevent 66")
+        }
+
+        /** Tape un numéro de chaîne (chiffres). */
+        @JavascriptInterface fun digits(n: String) {
+            val codes = n.filter { it.isDigit() }.map { (it - '0' + 7).toString() }
+            if (codes.isNotEmpty()) run("cmd input keyevent " + codes.joinToString(" "))
+        }
+
+        /** Appli au premier plan sur la télé + titre en cours (si l'appli le donne). */
+        @JavascriptInterface fun now() {
+            work.execute {
+                val top = exec("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
+                    ?.toString(Charsets.UTF_8) ?: return@execute
+                val pkg = Regex("\\s([A-Za-z0-9_.]+)/").find(top)?.groupValues?.get(1) ?: ""
+                var title = ""
+                if (pkg.isNotEmpty()) {
+                    val ms = exec("dumpsys media_session")?.toString(Charsets.UTF_8) ?: ""
+                    var inPkg = false
+                    for (line in ms.lines()) {
+                        val l = line.trim()
+                        if (l.startsWith("package=")) inPkg = l.removePrefix("package=").trim() == pkg
+                        if (inPkg && l.startsWith("metadata:") && l.contains("description=")) {
+                            title = l.substringAfter("description=").split(", ").firstOrNull()?.trim() ?: ""
+                            if (title == "null") title = ""
+                            if (title.isNotEmpty()) break
+                        }
+                    }
+                }
+                js("onNow", JSONObject().put("pkg", pkg).put("title", title))
+            }
+        }
+
         @JavascriptInterface fun apps() { loadApps(false) }
         @JavascriptInterface fun refreshApps() { loadApps(true) }
 
