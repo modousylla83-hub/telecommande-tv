@@ -257,14 +257,15 @@ class MainActivity : Activity() {
             // envoie l'aide sur la box
             val helper = try { assets.open("boxhelper.apk").readBytes() } catch (_: Exception) { null }
             if (helper == null) { sendApps(list, meta, false, "Aide introuvable dans l'appli"); return@execute }
-            exec("echo " + Base64.encodeToString(helper, Base64.NO_WRAP) + " | base64 -d > /data/local/tmp/boxhelper.apk")
-            for (chunk in todo.chunked(8)) {
+            if (!pushHelper(helper)) { sendApps(list, meta, false, "Logos impossibles : envoi de l'aide sur la box échoué"); return@execute }
+            for (chunk in todo.chunked(5)) {
                 val args = chunk.joinToString(" ") { q(it.second) }
-                val out = exec("CLASSPATH=/data/local/tmp/boxhelper.apk app_process / com.chifahi.boxhelper.Main $args")
+                val out = exec("CLASSPATH=/data/local/tmp/boxhelper.apk app_process / com.chifahi.boxhelper.Main $args 2>&1")
                     ?.toString(Charsets.UTF_8)
                 if (out == null || !out.contains("APP\t")) {
-                    val why = (out ?: "pas de réponse").lines().firstOrNull { it.isNotBlank() }?.take(120) ?: "pas de réponse"
-                    sendApps(list, meta, false, "Logos impossibles : $why")
+                    val why = (out ?: "pas de réponse").lines().lastOrNull { it.contains("Exception") || it.contains("Error") }
+                        ?: (out ?: "pas de réponse").lines().firstOrNull { it.isNotBlank() } ?: "réponse vide"
+                    sendApps(list, meta, false, "Logos impossibles : " + why.trim().take(160))
                     return@execute
                 }
                 val now = System.currentTimeMillis()
@@ -286,6 +287,23 @@ class MainActivity : Activity() {
             }
             sendApps(list, meta, false)
         }
+    }
+
+    /** Envoie l'aide sur la box par petits morceaux (la liaison n'accepte pas les longues commandes). */
+    private fun pushHelper(bytes: ByteArray): Boolean {
+        val dst = "/data/local/tmp/boxhelper.apk"
+        val size = exec("stat -c %s $dst 2>/dev/null")?.toString(Charsets.UTF_8)?.trim()?.toLongOrNull()
+        val sum = exec("md5sum $dst 2>/dev/null")?.toString(Charsets.UTF_8)?.substringBefore(' ')?.trim()
+        val want = java.security.MessageDigest.getInstance("MD5").digest(bytes).joinToString("") { "%02x".format(it) }
+        if (size == bytes.size.toLong() && sum == want) return true
+        val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        exec("rm -f $dst.b64") ?: return false
+        for (part in b64.chunked(2000)) {
+            exec("echo $part >> $dst.b64") ?: return false
+        }
+        exec("base64 -d $dst.b64 > $dst && rm -f $dst.b64") ?: return false
+        val got = exec("md5sum $dst 2>/dev/null")?.toString(Charsets.UTF_8)?.substringBefore(' ')?.trim()
+        return got == want
     }
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
