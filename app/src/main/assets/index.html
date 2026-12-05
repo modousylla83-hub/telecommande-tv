@@ -271,6 +271,15 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
 .hi b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hi small{font-size:11.5px;color:var(--sub)}
 .hi>div{flex:1;min-width:0}
+.hi .pin{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:18px;color:var(--sub);flex:none}
+.hi .pin.on{color:var(--yellow)}
+.pins{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pinb{height:64px;border-radius:18px;padding:0 14px;text-align:left;font-size:15px;font-weight:700;color:var(--text);
+  background:linear-gradient(135deg,rgba(0,229,160,.18),rgba(0,184,255,.12));border:1px solid rgba(0,229,160,.3);
+  display:flex;align-items:center;gap:10px;touch-action:manipulation}
+.pinb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinb i{font-style:normal;width:32px;height:32px;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(0,229,160,.2);color:var(--mint);font-size:13px}
+.pinb:active{transform:scale(.96)}
 .tvpad{display:flex;gap:12px}
 .chcol{width:118px;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;
   background:linear-gradient(180deg,#232C63,#1A2150);border:1px solid var(--line)}
@@ -370,6 +379,9 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
     <input id="tvQ" placeholder="Chercher une chaîne (ex. Canal+ Foot)" enterkeyhint="search">
     <button id="tvGo" aria-label="Chercher"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
   </div>
+
+  <div class="hhead" id="pinHead" style="display:none"><b>Mes chaînes</b><small style="color:var(--sub);font-size:11.5px">appui long pour retirer</small></div>
+  <div class="pins" id="pins"></div>
 
   <div class="hhead"><b>Historique</b><button id="hClear">Effacer</button></div>
   <div class="hist" id="hist"></div>
@@ -699,16 +711,29 @@ $('#q').oninput=render; $('#reload').onclick=()=>{(A.refreshApps||A.apps).call(A
 
 
 /* ---- Écran TV (Vstro Player) ---- */
-let hist=store.get('tvHist',[]), lastNow='', tvApp=null;
+let hist=store.get('tvHist',[]), pins=store.get('tvPins',[]), lastNow='', tvApp=null;
+const pkey=h=>h.t+':'+h.v;
+function goItem(h){ A.buzz(); if(h.t==='num'){ A.digits(h.v); toast('Chaîne '+h.v) } else doSearch(h.v) }
+function renderPins(){
+  $('#pinHead').style.display=pins.length?'':'none';
+  $('#pins').innerHTML=pins.map((h,i)=>'<button class="pinb" data-i="'+i+'"><i>'+(h.t==='num'?'#':'▶')+'</i><span>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</span></button>').join('');
+  $$('#pins .pinb').forEach(b=>{ const h=pins[+b.dataset.i]; let lp,long=false;
+    b.addEventListener('pointerdown',()=>{long=false;lp=setTimeout(()=>{long=true;A.buzz();pins=pins.filter(x=>pkey(x)!==pkey(h));store.set('tvPins',pins);renderPins();renderHist();toast('Retiré de Mes chaînes')},600)});
+    ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(lp)));
+    b.addEventListener('click',()=>{ if(!long) goItem(h) }); });
+}
 function findTv(){ return apps.find(a=>/vstro/i.test(a.pkg)||/vstro/i.test(nameOf(a))) || null }
 function addHist(type,v){ hist=hist.filter(h=>!(h.t===type&&h.v===v)); hist.unshift({t:type,v,at:Date.now()}); hist=hist.slice(0,30); store.set('tvHist',hist); renderHist() }
 function ago(t){ const m=Math.round((Date.now()-t)/60000); return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j' }
 function renderHist(){
   const C={watch:['▶','#00E5A0'],search:['🔍','#00B8FF'],num:['#','#8B5CFF']};
-  $('#hist').innerHTML=hist.length?hist.map((h,i)=>'<button class="hi" data-i="'+i+'"><div class="hic" style="background:'+C[h.t][1]+'22;color:'+C[h.t][1]+'">'+C[h.t][0]+'</div><div><b>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</b><small>'+(h.t==='watch'?'Regardé':h.t==='search'?'Recherche':'Numéro')+' · '+ago(h.at)+'</small></div></button>').join('')
+  $('#hist').innerHTML=hist.length?hist.map((h,i)=>'<button class="hi" data-i="'+i+'"><div class="hic" style="background:'+C[h.t][1]+'22;color:'+C[h.t][1]+'">'+C[h.t][0]+'</div><div><b>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</b><small>'+(h.t==='watch'?'Regardé':h.t==='search'?'Recherche':'Numéro')+' · '+ago(h.at)+'</small></div><span class="pin'+(pins.some(p=>pkey(p)===pkey(h))?' on':'')+'" data-p="'+i+'">'+(pins.some(p=>pkey(p)===pkey(h))?'★':'☆')+'</span></button>').join('')
     :'<div class="empty">Vos chaînes regardées et vos recherches s\'afficheront ici.</div>';
-  $$('#hist .hi').forEach(b=>b.onclick=()=>{ const h=hist[+b.dataset.i]; A.buzz();
-    if(h.t==='num'){ A.digits(h.v); toast('Chaîne '+h.v) } else { doSearch(h.v) } });
+  $$('#hist .hi').forEach(b=>b.onclick=e=>{ const h=hist[+b.dataset.i];
+    if(e.target.classList.contains('pin')){ const on=pins.some(p=>pkey(p)===pkey(h));
+      pins=on?pins.filter(p=>pkey(p)!==pkey(h)):[...pins,{t:h.t,v:h.v}]; store.set('tvPins',pins); A.buzz();
+      toast(on?'Retiré de Mes chaînes':'Ajouté à Mes chaînes'); renderPins(); renderHist(); return }
+    goItem(h) });
 }
 function doSearch(v){ v=(v||'').trim(); if(!v) return; A.tvSearch(v,true); addHist('search',v); toast('Recherche : '+v) }
 $('#tvGo').onclick=()=>{ doSearch($('#tvQ').value); $('#tvQ').value=''; $('#tvQ').blur() };
@@ -729,7 +754,7 @@ window.onNow=r=>{
   else $('#nowCard').style.display='none';
 };
 setInterval(()=>{ if(connected && document.visibilityState==='visible' && $('#p-tv').classList.contains('on') && A.now) A.now() },4000);
-renderHist();
+renderHist(); renderPins();
 
 render(); renderFavs(); A.connect();
 </script>

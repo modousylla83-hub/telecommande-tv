@@ -409,7 +409,9 @@ class MainActivity : Activity() {
                 .replace(Regex("[^\\x20-\\x7E]"), "").trim()
             if (clean.isEmpty()) return
             val txt = "cmd input text " + q(clean.replace(" ", "%s"))
-            run(if (useKey) "cmd input keyevent 84; sleep 1; $txt; sleep 0.4; cmd input keyevent 66" else "$txt; sleep 0.3; cmd input keyevent 66")
+            // Recherche, texte, fermer le clavier, puis aller sur « Rechercher » (à droite) et appuyer OK
+            val press = "sleep 0.5; cmd input keyevent 66; sleep 0.7; cmd input keyevent 22; sleep 0.4; cmd input keyevent 23"
+            run(if (useKey) "cmd input keyevent 84; sleep 1; $txt; $press" else "$txt; $press")
         }
 
         /** Tape un numéro de chaîne (chiffres). */
