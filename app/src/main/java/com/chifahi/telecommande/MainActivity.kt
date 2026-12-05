@@ -448,6 +448,23 @@ class MainActivity : Activity() {
         /** Touche l'écran de la télé à cet endroit (en pixels de la télé). */
         @JavascriptInterface fun tap(x: Int, y: Int) { run("cmd input tap $x $y") }
 
+        /** Lit le numéro et le nom de la chaîne dans le bandeau de l'appli (texte de l'écran, sans image). */
+        @JavascriptInterface fun readChan() {
+            work.execute {
+                val x = exec("uiautomator dump --compressed /data/local/tmp/tvui.xml >/dev/null 2>&1; cat /data/local/tmp/tvui.xml; rm -f /data/local/tmp/tvui.xml")
+                    ?.toString(Charsets.UTF_8) ?: ""
+                val rx = Regex("^\\s*(\\d{1,6})\\s*-\\s*(\\S.*)$")
+                var num = ""; var name = ""
+                for (m in Regex("text=\"([^\"]*)\"").findAll(x)) {
+                    val t = m.groupValues[1].replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", "\"")
+                        .replace("&lt;", "<").replace("&gt;", ">").trim()
+                    val c = rx.find(t) ?: continue
+                    num = c.groupValues[1]; name = c.groupValues[2].trim(); break
+                }
+                js("onChan", JSONObject().put("num", num).put("name", name).put("ok", x.contains("<hierarchy")))
+            }
+        }
+
         @JavascriptInterface fun apps() { loadApps(false) }
         @JavascriptInterface fun refreshApps() { loadApps(true) }
 

@@ -278,7 +278,7 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
   background:linear-gradient(135deg,rgba(0,229,160,.18),rgba(0,184,255,.12));border:1px solid rgba(0,229,160,.3);
   display:flex;align-items:center;gap:10px;touch-action:manipulation}
 .pinb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pinb i{font-style:normal;width:32px;height:32px;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(0,229,160,.2);color:var(--mint);font-size:13px}
+.pinb i{font-style:normal;min-width:32px;padding:0 5px;height:32px;font-weight:800;font-size:11px!important;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(0,229,160,.2);color:var(--mint);font-size:13px}
 .pinb:active{transform:scale(.96)}
 .tvpad{display:flex;gap:12px}
 .chcol{width:118px;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;
@@ -296,6 +296,7 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
 .tbig.ok2{min-height:84px;background:linear-gradient(145deg,var(--mint),var(--cyan));color:var(--bg1);font-weight:700;font-size:13px}
 .tbig.ok2 svg{color:var(--bg1)}
 .screen{margin-top:10px}
+.seebtn,#tvScreen{display:none!important}
 .seebtn{margin-top:10px;height:44px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);
   font-size:13.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
 .seebtn svg{color:var(--mint)} .seebtn:active{background:var(--card2)}
@@ -536,7 +537,7 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
 <script>
 const A = window.Android || { // aperçu hors téléphone
   connect(){setTimeout(()=>onState({state:'ok',ip:'192.168.1.197'}),400)}, key(){}, longKey(){}, cmd(){}, text(){},
-  launch(){}, buzz(){}, forget(){}, saveShot(){return true}, shot(){}, digits(){}, tvSearch(){}, tap(){},
+  launch(){}, buzz(){}, forget(){}, saveShot(){return true}, shot(){}, digits(){}, tvSearch(){}, tap(){}, readChan(){setTimeout(()=>onChan({num:'4950',name:'FR| EUROSPORT 2 HD',ok:true}),200)},
   now(){setTimeout(()=>onNow({pkg:'com.vstro.player',title:'FR| CANAL+ FOOT FHD'}),200)},
   pair(){onPair({step:'Recherche de la box…'})},
   apps(){setTimeout(()=>onApps({apps:[
@@ -558,13 +559,14 @@ function go(p){
   $$('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));
   $$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   if(p==='apps' && !loadedOnce){ loadedOnce=true; A.apps(); }
-  if(p==='tv'){ if(!apps.length&&!loadedOnce){loadedOnce=true;A.apps()} if(A.now) A.now(); }
+  if(p==='tv'){ if(!apps.length&&!loadedOnce){loadedOnce=true;A.apps()} if(A.now) A.now(); readChan(300); }
 }
 $$('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
 
 /* ---- Boutons de touches (avec répétition si on garde le doigt) ---- */
 function bindKey(el){
-  const fire=()=>{ if(el.dataset.cmd) A.cmd(el.dataset.cmd); else A.key(+el.dataset.key); A.buzz(); };
+  const fire=()=>{ if(el.dataset.cmd) A.cmd(el.dataset.cmd); else A.key(+el.dataset.key); A.buzz();
+    if(el.closest('#p-tv') && [166,167,23,19,20].includes(+el.dataset.key)) readChan(1400); };
   let t1,t2;
   const stop=()=>{clearTimeout(t1);clearInterval(t2);el.classList.remove('press')};
   el.addEventListener('pointerdown',e=>{
@@ -610,7 +612,15 @@ function takeShot(){ shotFor='sheet'; const i=$('#shotImg'); i.style.backgroundI
 $('#shotAgain').onclick=takeShot;
 $('#shotSave').onclick=()=>toast(A.saveShot()?'Enregistrée dans la galerie':'Rien à enregistrer');
 let shotFor='sheet', tvW=1920, tvH=1080, shotT=null;
-let seeOn=false;
+let seeOn=false, chanT=null;
+function readChan(delay){ if(!A.readChan) return; clearTimeout(chanT); chanT=setTimeout(()=>A.readChan(), delay||1500) }
+window.onChan=r=>{
+  if(!r.name) return;
+  $('#nowCard').style.display=''; $('#nowT').textContent=r.num+' · '+r.name;
+  const key=r.name;
+  if(key!==lastNow){ lastNow=key; hist=hist.filter(h=>!(h.t==='watch'&&(h.v===r.name||h.n===r.num)));
+    hist.unshift({t:'watch',v:r.name,n:r.num,at:Date.now()}); hist=hist.slice(0,30); store.set('tvHist',hist); renderHist() }
+};
 function tvShot(delay){ if(!seeOn) return; clearTimeout(shotT); shotT=setTimeout(()=>{ shotFor='tv'; $('#scr').classList.add('load'); A.shot() }, delay||0) }
 $('#scr').addEventListener('click',e=>{
   const img=$('#scrImg'); if(img.style.display!=='block'){ tvShot(0); return }
@@ -749,10 +759,13 @@ $('#q').oninput=render; $('#reload').onclick=()=>{(A.refreshApps||A.apps).call(A
 /* ---- Écran TV (Vstro Player) ---- */
 let hist=store.get('tvHist',[]), pins=store.get('tvPins',[]), lastNow='', tvApp=null;
 const pkey=h=>h.t+':'+h.v;
-function goItem(h){ A.buzz(); if(h.t==='num'){ A.digits(h.v); toast('Chaîne '+h.v); tvShot(2500) } else doSearch(h.v) }
+function goItem(h){ A.buzz();
+  if(h.t==='num'){ A.digits(h.v); toast('Chaîne '+h.v); readChan(2600) }
+  else if(h.n){ A.digits(h.n); toast(h.v); readChan(2600) }
+  else doSearch(h.v) }
 function renderPins(){
   $('#pinHead').style.display=pins.length?'':'none';
-  $('#pins').innerHTML=pins.map((h,i)=>'<button class="pinb" data-i="'+i+'"><i>'+(h.t==='num'?'#':'▶')+'</i><span>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</span></button>').join('');
+  $('#pins').innerHTML=pins.map((h,i)=>'<button class="pinb" data-i="'+i+'"><i>'+(h.n||(h.t==='num'?'#':'▶'))+'</i><span>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</span></button>').join('');
   $$('#pins .pinb').forEach(b=>{ const h=pins[+b.dataset.i]; let lp,long=false;
     b.addEventListener('pointerdown',()=>{long=false;lp=setTimeout(()=>{long=true;A.buzz();pins=pins.filter(x=>pkey(x)!==pkey(h));store.set('tvPins',pins);renderPins();renderHist();toast('Retiré de Mes chaînes')},600)});
     ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(lp)));
@@ -763,11 +776,11 @@ function addHist(type,v){ hist=hist.filter(h=>!(h.t===type&&h.v===v)); hist.unsh
 function ago(t){ const m=Math.round((Date.now()-t)/60000); return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j' }
 function renderHist(){
   const C={watch:['▶','#00E5A0'],search:['🔍','#00B8FF'],num:['#','#8B5CFF']};
-  $('#hist').innerHTML=hist.length?hist.map((h,i)=>'<button class="hi" data-i="'+i+'"><div class="hic" style="background:'+C[h.t][1]+'22;color:'+C[h.t][1]+'">'+C[h.t][0]+'</div><div><b>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</b><small>'+(h.t==='watch'?'Regardé':h.t==='search'?'Recherche':'Numéro')+' · '+ago(h.at)+'</small></div><span class="pin'+(pins.some(p=>pkey(p)===pkey(h))?' on':'')+'" data-p="'+i+'">'+(pins.some(p=>pkey(p)===pkey(h))?'★':'☆')+'</span></button>').join('')
+  $('#hist').innerHTML=hist.length?hist.map((h,i)=>'<button class="hi" data-i="'+i+'"><div class="hic" style="background:'+C[h.t][1]+'22;color:'+C[h.t][1]+'">'+C[h.t][0]+'</div><div><b>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</b><small>'+(h.t==='watch'?(h.n?'N° '+h.n+' · ':'')+'Regardé':h.t==='search'?'Recherche':'Numéro')+' · '+ago(h.at)+'</small></div><span class="pin'+(pins.some(p=>pkey(p)===pkey(h))?' on':'')+'" data-p="'+i+'">'+(pins.some(p=>pkey(p)===pkey(h))?'★':'☆')+'</span></button>').join('')
     :'<div class="empty">Vos chaînes regardées et vos recherches s\'afficheront ici.</div>';
   $$('#hist .hi').forEach(b=>b.onclick=e=>{ const h=hist[+b.dataset.i];
     if(e.target.classList.contains('pin')){ const on=pins.some(p=>pkey(p)===pkey(h));
-      pins=on?pins.filter(p=>pkey(p)!==pkey(h)):[...pins,{t:h.t,v:h.v}]; store.set('tvPins',pins); A.buzz();
+      pins=on?pins.filter(p=>pkey(p)!==pkey(h)):[...pins,{t:h.t,v:h.v,n:h.n}]; store.set('tvPins',pins); A.buzz();
       toast(on?'Retiré de Mes chaînes':'Ajouté à Mes chaînes'); renderPins(); renderHist(); return }
     goItem(h) });
 }
@@ -780,14 +793,12 @@ let num='';
 $('#numBtn').addEventListener('click',()=>{ num=''; $('#numShow').textContent='—'; sheet('numSheet') });
 $$('#numSheet .nk').forEach(b=>b.onclick=()=>{ if(num.length<5){ num+=b.textContent; $('#numShow').textContent=num; A.buzz() } });
 $('#nDel').onclick=()=>{ num=num.slice(0,-1); $('#numShow').textContent=num||'—' };
-$('#nGo').onclick=()=>{ if(!num) return; A.digits(num); addHist('num',num); sheet(null); toast('Chaîne '+num) };
+$('#nGo').onclick=()=>{ if(!num) return; A.digits(num); sheet(null); toast('Chaîne '+num); readChan(2600) };
 window.onNow=r=>{
   tvApp=findTv(); const isTv = tvApp && r.pkg===tvApp.pkg;
   $('#tvName').textContent = tvApp? nameOf(tvApp) : 'TV';
   $('#tvDot').className='dot '+(isTv?'ok':''); $('#tvSt').textContent = isTv?'Ouvert sur la télé':'Pas ouvert';
-  if(isTv && r.title){ $('#nowCard').style.display=''; $('#nowT').textContent=r.title;
-    if(r.title!==lastNow){ lastNow=r.title; addHist('watch',r.title) } }
-  else $('#nowCard').style.display='none';
+  if(!isTv) $('#nowCard').style.display='none';
 };
 setInterval(()=>{ if(connected && document.visibilityState==='visible' && $('#p-tv').classList.contains('on') && A.now) A.now() },4000);
 renderHist(); renderPins();
