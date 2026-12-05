@@ -777,6 +777,9 @@ $('#q').oninput=render; $('#reload').onclick=()=>{(A.refreshApps||A.apps).call(A
 
 
 
+/* ---- Chiffres un par un (Vstro rate les chiffres trop rapides, ex. 4887 -> 487) ---- */
+function typeDigits(n){ [...String(n)].filter(c=>/[0-9]/.test(c)).forEach((c,i)=>setTimeout(()=>A.key(7+(+c)), i*450)) }
+
 /* ---- Résultats de recherche sur le téléphone ---- */
 let learnPin=null, learnT=0, listT=null;
 function readList(delay){ if(!A.readList) return; clearTimeout(listT); listT=setTimeout(()=>A.readList(), delay||4500) }
@@ -794,8 +797,8 @@ $('#resX').onclick=()=>$('#resBox').style.display='none';
 let hist=store.get('tvHist',[]), pins=store.get('tvPins',[]), lastNow='', tvApp=null;
 const pkey=h=>h.t+':'+h.v;
 function goItem(h){ A.buzz();
-  if(h.t==='num'){ A.digits(h.v); toast('Chaîne '+h.v); readChan(2600) }
-  else if(h.n){ A.digits(h.n); toast(h.v); readChan(2600) }
+  if(h.t==='num'){ typeDigits(h.v); toast('Chaîne '+h.v); readChan(2600) }
+  else if(h.n){ typeDigits(h.n); toast(h.v); readChan(2600) }
   else doSearch(h.v) }
 function renderPins(){
   $('#pinHead').style.display=pins.length?'':'none';
@@ -827,7 +830,7 @@ let num='';
 $('#numBtn').addEventListener('click',()=>{ num=''; $('#numShow').textContent='—'; sheet('numSheet') });
 $$('#numSheet .nk').forEach(b=>b.onclick=()=>{ if(num.length<5){ num+=b.textContent; $('#numShow').textContent=num; A.buzz() } });
 $('#nDel').onclick=()=>{ num=num.slice(0,-1); $('#numShow').textContent=num||'—' };
-$('#nGo').onclick=()=>{ if(!num) return; A.digits(num); sheet(null); toast('Chaîne '+num); readChan(2600) };
+$('#nGo').onclick=()=>{ if(!num) return; typeDigits(num); sheet(null); toast('Chaîne '+num); readChan(2600) };
 window.onNow=r=>{
   tvApp=findTv(); const isTv = tvApp && r.pkg===tvApp.pkg;
   $('#tvName').textContent = tvApp? nameOf(tvApp) : 'TV';
