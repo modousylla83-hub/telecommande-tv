@@ -186,13 +186,56 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
   border:1px solid rgba(255,77,141,.3);border-radius:18px;padding:12px 14px;font-size:13px;line-height:1.4}
 .banner b{display:block;font-size:14px}
 .banner.info{background:linear-gradient(135deg,rgba(0,184,255,.16),rgba(139,92,255,.12));border-color:rgba(0,184,255,.3)}
+
+/* Écran télécommande : le plus utilisé en bas, sous le pouce */
+.page.remote.on{display:flex;flex-direction:column;padding-bottom:104px}
+.remote .top{margin-bottom:12px}
+.spacer{flex:1;min-height:8px}
+.mini{display:flex;gap:8px;margin-top:12px}
+.mini button{flex:1;height:58px;border-radius:18px;background:var(--card);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10.5px;color:var(--sub);touch-action:none}
+.mini button svg{color:var(--text)}
+.mini button:active,.mini button.press{background:var(--card2);transform:scale(.94)}
+.mini.wide{margin:14px 0}
+.remote .favs .fav{flex:0 0 62px;font-size:10.5px;gap:5px}
+.remote .favs .fav .ic{width:48px!important;height:48px!important;font-size:18px;border-radius:15px}
+.remote .favs .empty{padding:10px;font-size:12px}
+.remote .media{height:58px;margin:0 0 6px}
+.remote .media .play{width:50px;height:50px}
+.remote .padwrap{margin:10px 0 14px}
+.remote .ring,.remote .touch{width:258px;height:258px}
+.thumb{margin-bottom:12px}
+.thumb .tile{height:60px}
+.tile.home{background:linear-gradient(145deg,#232C63,#1A2150)}
+.tile.home svg{color:var(--mint)}
+.bar{margin-bottom:0}
+.bar .mute{flex:1}
+/* Feuille Plus */
+.moregrid{display:flex;gap:12px}
+.numpad{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.k{height:50px;border-radius:15px;background:var(--card);border:1px solid var(--line);font-size:20px;font-weight:700;touch-action:none}
+.k.sm{font-size:12px;color:var(--sub);font-weight:600}
+.k:active,.k.press{background:var(--card2);transform:scale(.94)}
+.side{width:72px}
+.chan{height:100%;border-radius:20px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;
+  align-items:center;justify-content:space-between;padding:6px 0;font-size:11px;color:var(--sub)}
+.chan button{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;color:var(--text);touch-action:none}
+.chan button:active,.chan button.press{background:var(--card2)}
+.colors{display:flex;gap:10px;margin-top:12px}
+.colors button{flex:1;height:34px;border-radius:12px;background:var(--card);border:1px solid var(--line);position:relative;touch-action:none}
+.colors button::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.colors button:active,.colors button.press{background:var(--card2)}
+.shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shortcuts button{height:48px;border-radius:15px;background:#F4F1EA;color:var(--c);font-weight:800;font-size:15px}
+.shortcuts button:active{transform:scale(.96)}
+#moreSheet{max-height:92%;overflow-y:auto}
 </style>
 </head>
 <body>
 <div class="app">
 
 <!-- ======== TÉLÉCOMMANDE ======== -->
-<section class="page on" id="p-remote">
+<section class="page on remote" id="p-remote">
   <div class="top">
     <div>
       <h1>Télécommande</h1>
@@ -205,55 +248,53 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
 
   <div class="away" id="away"></div>
 
-  <div class="row">
-    <button class="tile" data-key="4"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Retour</button>
-    <button class="tile" data-key="3"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</button>
-    <button class="tile" data-key="82"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
-    <button class="tile" id="kbBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>Clavier</button>
+  <div class="favs" id="favs"></div>
+
+  <div class="mini">
+    <button id="kbBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>Clavier</button>
+    <button id="shotBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Capture</button>
+    <button data-cmd="am start -a android.settings.SETTINGS"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Réglages</button>
+    <button id="modeBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.7-2.3L4 15.5a1.6 1.6 0 0 1 2.4-2L9 15"/></svg><span id="modeTxt">Glisser</span></button>
+    <button id="moreBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>Plus</button>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="media">
+    <button data-key="89" data-rep="1" aria-label="Reculer"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12l-8.5-6L11 6zm9.5 0v12L12 12l8.5-6z"/></svg></button>
+    <button class="play" data-key="85" aria-label="Lecture / Pause"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+    <button data-key="90" data-rep="1" aria-label="Avancer"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8.5-6L13 6zM3.5 6v12L12 12 3.5 6z"/></svg></button>
   </div>
 
   <div class="padwrap" id="padArea">
     <div class="ring" id="ring">
       <div class="dpad">
-        <button class="dz up" data-key="19" data-rep="1"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
-        <button class="dz down" data-key="20" data-rep="1"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button class="dz left" data-key="21" data-rep="1"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
-        <button class="dz right" data-key="22" data-rep="1"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button class="dz up" data-key="19" data-rep="1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
+        <button class="dz down" data-key="20" data-rep="1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button class="dz left" data-key="21" data-rep="1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button class="dz right" data-key="22" data-rep="1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
         <button class="okbtn" data-key="23">OK</button>
       </div>
     </div>
     <div class="touch" id="touch" style="display:none">
-      <div class="hint">
-        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.7-2.3L4 15.5a1.6 1.6 0 0 1 2.4-2L9 15"/></svg>
-        Glissez pour bouger<br>Touchez pour valider
-      </div>
+      <div class="hint"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14M8 8l-3 4 3 4M16 8l3 4-3 4"/></svg>Glissez pour bouger<br>Touchez pour valider</div>
     </div>
   </div>
-  <div class="seg"><button class="on" id="m-pad">Flèches</button><button id="m-touch">Glisser</button></div>
+
+  <div class="row thumb">
+    <button class="tile" data-key="4"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Retour</button>
+    <button class="tile home" data-key="3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</button>
+    <button class="tile" data-key="82"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+  </div>
 
   <div class="bar">
     <div class="vol">
-      <button data-key="25" data-rep="1" aria-label="Volume moins"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+      <button data-key="25" data-rep="1" aria-label="Volume moins"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
       <span>Volume</span>
-      <button data-key="24" data-rep="1" aria-label="Volume plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button data-key="24" data-rep="1" aria-label="Volume plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg></button>
     </div>
-    <button class="tile" data-key="164"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>Muet</button>
+    <button class="tile mute" data-key="164"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>Muet</button>
   </div>
-
-  <div class="media">
-    <button data-key="89" data-rep="1" aria-label="Reculer"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12l-8.5-6L11 6zm9.5 0v12L12 12l8.5-6z"/></svg></button>
-    <button class="play" data-key="85" aria-label="Lecture / Pause"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-    <button data-key="90" data-rep="1" aria-label="Avancer"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8.5-6L13 6zM3.5 6v12L12 12 3.5 6z"/></svg></button>
-  </div>
-
-  <div class="row">
-    <button class="tile" id="shotBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Capture</button>
-    <button class="tile" data-key="187"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Récentes</button>
-    <button class="tile" data-cmd="am start -a android.settings.SETTINGS"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</button>
-  </div>
-
-  <h2>Mes favoris <small>touchez ★ dans Applis</small></h2>
-  <div class="favs" id="favs"></div>
 </section>
 
 <!-- ======== APPLIS ======== -->
@@ -328,6 +369,28 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
   <div class="kb"><input id="asName" placeholder="Nom de l'appli"><button class="send" id="asSave" aria-label="Enregistrer le nom"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></button></div>
   <div class="two"><button class="btn ghost" id="asFav"></button><button class="btn" id="asOpen">Ouvrir</button></div>
 </div>
+<div class="sheet" id="moreSheet">
+  <div class="grab"></div><h3>Plus de boutons</h3>
+  <div class="moregrid">
+    <div class="numpad"><button class="k" data-key="8">1</button><button class="k" data-key="9">2</button><button class="k" data-key="10">3</button><button class="k" data-key="11">4</button><button class="k" data-key="12">5</button><button class="k" data-key="13">6</button><button class="k" data-key="14">7</button><button class="k" data-key="15">8</button><button class="k" data-key="16">9</button><button class="k sm" data-key="175">CC</button><button class="k" data-key="7">0</button><button class="k sm" data-key="165">Info</button></div>
+    <div class="side">
+      <div class="chan"><button data-key="166" data-rep="1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button><span>Chaîne</span><button data-key="167" data-rep="1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div>
+    </div>
+  </div>
+  <div class="colors"><button data-key="183" style="--c:#FF4D6D"></button><button data-key="184" style="--c:#19D49A"></button><button data-key="185" style="--c:#FFC53D"></button><button data-key="186" style="--c:#3DA5FF"></button></div>
+  <div class="mini wide">
+    <button data-key="178"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M12 10v6M9 13l3 3 3-3"/></svg>Source</button>
+    <button data-key="170"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="m8 3 4 4 4-4"/></svg>TV direct</button>
+    <button data-key="172"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg>Guide</button>
+    <button data-key="187"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Récentes</button>
+  </div>
+  <div class="shortcuts">
+    <button data-app="com.google.android.youtube.tv" style="--c:#FF0033">YouTube</button>
+    <button data-app="com.netflix.ninja" style="--c:#E50914">NETFLIX</button>
+    <button data-app="com.amazon.amazonvideo.livingroom" style="--c:#1FA0F2">prime video</button>
+    <button data-app="com.android.vending" style="--c:#19D49A">Google Play</button>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 </div>
 
@@ -374,9 +437,11 @@ $$('[data-key],[data-cmd]').forEach(bindKey);
 /* ---- Flèches / Glisser ---- */
 function mode(m){
   $('#ring').style.display = m==='pad'?'':'none'; $('#touch').style.display = m==='touch'?'':'none';
-  $('#m-pad').classList.toggle('on',m==='pad'); $('#m-touch').classList.toggle('on',m==='touch'); store.set('mode',m);
+  $('#modeTxt').textContent = m==='pad'?'Glisser':'Flèches'; store.set('mode',m);
 }
-$('#m-pad').onclick=()=>mode('pad'); $('#m-touch').onclick=()=>mode('touch'); mode(store.get('mode','pad'));
+$('#modeBtn').onclick=()=>{ mode(store.get('mode','pad')==='pad'?'touch':'pad'); A.buzz() }; mode(store.get('mode','pad'));
+$('#moreBtn').onclick=()=>sheet('moreSheet');
+$$('.shortcuts [data-app]').forEach(b=>b.onclick=()=>{ A.launch(b.dataset.app); A.buzz(); sheet(null); toast('Ouverture de '+b.textContent) });
 (()=>{ const t=$('#touch'); let sx,sy,lx,ly,moved,acc;
   t.addEventListener('pointerdown',e=>{sx=lx=e.clientX;sy=ly=e.clientY;moved=false;t.setPointerCapture(e.pointerId)});
   t.addEventListener('pointermove',e=>{ if(sx==null) return;
@@ -508,7 +573,7 @@ $('#asOpen').onclick=()=>{ A.launch(cur.cmp); A.buzz(); sheet(null); toast('Ouve
 function renderFavs(){
   const list=favs.map(p=>apps.find(a=>a.pkg===p)).filter(Boolean);
   $('#favs').innerHTML=list.length? list.map(a=>'<button class="fav" data-cmp="'+esc(a.cmp)+'">'+icon(a,58)+'<span>'+esc(nameOf(a))+'</span></button>').join('')
-    : '<div class="empty" style="flex:1">Gardez le doigt sur une appli dans <b>Applis</b> pour l\'ajouter ici.</div>';
+    : '<div class="empty" style="flex:1">★ Vos applis favorites s\'afficheront ici (doigt appuyé sur une appli dans <b>Applis</b>).</div>';
   $$('#favs .fav').forEach(b=>b.onclick=()=>{A.launch(b.dataset.cmp);A.buzz()});
 }
 $$('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;$$('.chip').forEach(x=>x.classList.toggle('on',x===c));render()});
