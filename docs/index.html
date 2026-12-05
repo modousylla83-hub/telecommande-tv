@@ -316,6 +316,11 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
 .upd.on{display:flex} .upd div{flex:1;font-size:12.5px;color:var(--sub)} .upd b{display:block;color:var(--text);font-size:14px}
 .upd #updBtn{height:40px;padding:0 14px;border-radius:12px;font-weight:800;color:var(--bg1);background:linear-gradient(135deg,var(--mint),var(--cyan))}
 .upd #updX{width:32px;height:40px;color:var(--sub)}
+.res{display:flex;flex-direction:column;gap:8px;max-height:34vh;overflow-y:auto}
+.rb{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:16px;background:var(--card2);
+  border:1px solid rgba(0,184,255,.35);font-size:14px;font-weight:600}
+.rb i{font-style:normal;width:30px;height:30px;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(0,184,255,.2);color:var(--cyan)}
+.rb:active{transform:scale(.98);background:#28336c}
 </style>
 </head>
 <body>
@@ -403,6 +408,11 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
   <div class="screen" id="tvScreen" style="display:none">
     <div class="scr" id="scr"><span id="scrMsg">Touchez pour voir l'écran de la télé</span><img id="scrImg" alt=""><div class="tapdot" id="tapDot"></div></div>
     <div class="scrbar"><small>Touchez l'image pour choisir sur la télé</small><button id="scrRef">↻ Actualiser</button></div>
+  </div>
+
+  <div id="resBox" style="display:none">
+    <div class="hhead"><b>Résultats sur la télé</b><button id="resX">Fermer</button></div>
+    <div class="res" id="res"></div>
   </div>
 
   <div class="hhead" id="pinHead" style="display:none"><b>Mes chaînes</b><small style="color:var(--sub);font-size:11.5px">appui long pour retirer</small></div>
@@ -544,7 +554,7 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
 <script>
 const A = window.Android || { // aperçu hors téléphone
   connect(){setTimeout(()=>onState({state:'ok',ip:'192.168.1.197'}),400)}, key(){}, longKey(){}, cmd(){}, text(){},
-  launch(){}, buzz(){}, forget(){}, saveShot(){return true}, shot(){}, digits(){}, tvSearch(){}, tap(){}, readChan(){setTimeout(()=>onChan({num:'4950',name:'FR| EUROSPORT 2 HD',ok:true}),200)},
+  launch(){}, buzz(){}, forget(){}, saveShot(){return true}, shot(){}, digits(){}, tvSearch(){}, tap(){}, readList(){setTimeout(()=>onList({ok:true,items:[{t:'AF| CANAL+ SPORT 1 HD',x:1,y:1},{t:'FR-CAR| CANAL+ SPORT',x:1,y:1}]}),300)}, readChan(){setTimeout(()=>onChan({num:'4950',name:'FR| EUROSPORT 2 HD',ok:true}),200)},
   now(){setTimeout(()=>onNow({pkg:'com.vstro.player',title:'FR| CANAL+ FOOT FHD'}),200)},
   pair(){onPair({step:'Recherche de la box…'})},
   apps(){setTimeout(()=>onApps({apps:[
@@ -623,6 +633,9 @@ let seeOn=false, chanT=null;
 function readChan(delay){ if(!A.readChan) return; clearTimeout(chanT); chanT=setTimeout(()=>A.readChan(), delay||1500) }
 window.onChan=r=>{
   if(!r.name) return;
+  if(learnPin && Date.now()-learnT<20000){ const i=pins.findIndex(p=>p.t==='search'&&p.v===learnPin);
+    if(i>=0){ pins[i]={t:'watch',v:r.name,n:r.num}; store.set('tvPins',pins); renderPins(); toast('Favori enregistré : '+r.num) }
+    learnPin=null }
   $('#nowCard').style.display=''; $('#nowT').textContent=r.num+' · '+r.name;
   const key=r.name;
   if(key!==lastNow){ lastNow=key; hist=hist.filter(h=>!(h.t==='watch'&&(h.v===r.name||h.n===r.num)));
@@ -763,6 +776,20 @@ $$('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;$$('.chip').forEach(x=>
 $('#q').oninput=render; $('#reload').onclick=()=>{(A.refreshApps||A.apps).call(A);toast('Mise à jour des logos…')};
 
 
+
+/* ---- Résultats de recherche sur le téléphone ---- */
+let learnPin=null, learnT=0, listT=null;
+function readList(delay){ if(!A.readList) return; clearTimeout(listT); listT=setTimeout(()=>A.readList(), delay||4500) }
+window.onList=r=>{
+  const it=(r.items||[]);
+  if(!it.length){ if(r.ok===false) toast('Résultats illisibles sur la télé'); return }
+  $('#resBox').style.display='';
+  $('#res').innerHTML=it.map((x,i)=>'<button class="rb" data-i="'+i+'"><i>▶</i><span>'+esc(x.t)+'</span></button>').join('');
+  $$('#res .rb').forEach(b=>b.onclick=()=>{ const x=it[+b.dataset.i]; A.buzz(); A.tap(x.x,x.y); toast(x.t);
+    learnT=Date.now(); $('#resBox').style.display='none'; readChan(3000) });
+};
+$('#resX').onclick=()=>$('#resBox').style.display='none';
+
 /* ---- Écran TV (Vstro Player) ---- */
 let hist=store.get('tvHist',[]), pins=store.get('tvPins',[]), lastNow='', tvApp=null;
 const pkey=h=>h.t+':'+h.v;
@@ -791,7 +818,7 @@ function renderHist(){
       toast(on?'Retiré de Mes chaînes':'Ajouté à Mes chaînes'); renderPins(); renderHist(); return }
     goItem(h) });
 }
-function doSearch(v){ v=(v||'').trim(); if(!v) return; A.tvSearch(v,true); addHist('search',v); toast('Recherche : '+v); tvShot(4500) }
+function doSearch(v){ v=(v||'').trim(); if(!v) return; A.tvSearch(v,true); addHist('search',v); toast('Recherche : '+v); learnPin=v; readList(4800) }
 $('#tvGo').onclick=()=>{ doSearch($('#tvQ').value); $('#tvQ').value=''; $('#tvQ').blur() };
 $('#tvQ').addEventListener('keydown',e=>{ if(e.key==='Enter'){ doSearch($('#tvQ').value); $('#tvQ').value=''; $('#tvQ').blur() } });
 $('#hClear').onclick=()=>{ hist=[]; store.set('tvHist',hist); renderHist() };

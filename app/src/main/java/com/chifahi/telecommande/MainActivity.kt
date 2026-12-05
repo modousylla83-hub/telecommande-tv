@@ -510,6 +510,29 @@ class MainActivity : Activity() {
                 android.net.Uri.parse("https://github.com/modousylla83-hub/telecommande-tv/releases/latest/download/TelecommandeTV.apk")))
         }
 
+        /** Lit les résultats affichés (nom + position) pour les montrer sur le téléphone. */
+        @JavascriptInterface fun readList() {
+            work.execute {
+                val x = exec("uiautomator dump --compressed /data/local/tmp/tvui.xml >/dev/null 2>&1; cat /data/local/tmp/tvui.xml; rm -f /data/local/tmp/tvui.xml")
+                    ?.toString(Charsets.UTF_8) ?: ""
+                val arr = JSONArray()
+                val seen = HashSet<String>()
+                val item = Regex("^[A-Za-z0-9-]{2,10}\\|\\s*\\S")
+                val bnd = Regex("bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"")
+                for (node in Regex("<node [^>]*>").findAll(x)) {
+                    val tag = node.value
+                    val t = Regex("text=\"([^\"]*)\"").find(tag)?.groupValues?.get(1)
+                        ?.replace("&amp;", "&")?.replace("&#39;", "'")?.replace("&quot;", "\"")?.trim() ?: continue
+                    if (!item.containsMatchIn(t) || !seen.add(t)) continue
+                    val b = bnd.find(tag)?.groupValues ?: continue
+                    val cx = (b[1].toInt() + b[3].toInt()) / 2; val cy = (b[2].toInt() + b[4].toInt()) / 2
+                    arr.put(JSONObject().put("t", t).put("x", cx).put("y", cy))
+                    if (arr.length() >= 40) break
+                }
+                js("onList", JSONObject().put("items", arr).put("ok", x.contains("<hierarchy")))
+            }
+        }
+
         @JavascriptInterface fun apps() { loadApps(false) }
         @JavascriptInterface fun refreshApps() { loadApps(true) }
 
