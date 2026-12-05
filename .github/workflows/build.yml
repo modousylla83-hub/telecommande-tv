@@ -3,6 +3,11 @@ name: Fabriquer l'application
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'app/src/main/assets/index.html'
+      - 'README.md'
+      - '.github/**'
   workflow_dispatch:
 
 permissions:
