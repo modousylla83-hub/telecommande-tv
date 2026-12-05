@@ -333,7 +333,7 @@ class MainActivity : Activity() {
             c.connectTimeout = 6000; c.readTimeout = 8000
             c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
             c.setRequestProperty("Accept-Language", "fr-FR,fr")
-            try { if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode); c.inputStream.readBytes() } finally { c.disconnect() }
+            return try { if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode); c.inputStream.readBytes() } finally { c.disconnect() }
         }
         val html = get("https://play.google.com/store/apps/details?id=$pkg&hl=fr").toString(Charsets.UTF_8)
         fun meta(prop: String) = Regex("<meta[^>]+property=\"$prop\"[^>]+content=\"([^\"]+)\"").find(html)?.groupValues?.get(1)
