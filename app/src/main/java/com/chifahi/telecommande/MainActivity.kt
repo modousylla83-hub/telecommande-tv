@@ -256,19 +256,19 @@ class MainActivity : Activity() {
             if (todo.isEmpty()) return@execute
             // envoie l'aide sur la box
             val helper = try { assets.open("boxhelper.apk").readBytes() } catch (_: Exception) { null }
-            if (helper == null) { sendApps(list, meta, false, "Aide introuvable dans l'appli"); return@execute }
-            if (!pushHelper(helper)) { sendApps(list, meta, false, "Logos impossibles : envoi de l'aide sur la box échoué"); return@execute }
             var okCount = 0
             var firstErr = ""
-            for (chunk in todo.chunked(5)) {
+            val helperOk = helper != null && pushHelper(helper)
+            if (!helperOk) firstErr = "envoi de l'aide sur la box échoué"
+            for (chunk in if (helperOk) todo.chunked(5) else emptyList()) {
                 val args = chunk.joinToString(" ") { q(it.second) }
                 val out = exec("CLASSPATH=/data/local/tmp/boxhelper.apk app_process / com.chifahi.boxhelper.Main $args 2>&1")
                     ?.toString(Charsets.UTF_8)
                 if (out == null || !out.contains("APP\t")) {
                     val why = (out ?: "pas de réponse").lines().lastOrNull { it.contains("Exception") || it.contains("Error") }
                         ?: (out ?: "pas de réponse").lines().firstOrNull { it.isNotBlank() } ?: "réponse vide"
-                    sendApps(list, meta, false, "Logos impossibles : " + why.trim().take(160))
-                    return@execute
+                    firstErr = why.trim()
+                    break
                 }
                 val now = System.currentTimeMillis()
                 for (line in out.lines()) {
@@ -285,6 +285,23 @@ class MainActivity : Activity() {
                     if (f[2].isNotEmpty() || o.optBoolean("icon") || o.optBoolean("banner")) { meta.put(pkg, o); okCount++ }
                     else if (firstErr.isEmpty()) firstErr = f.getOrNull(5)?.takeIf { it.isNotBlank() } ?: "rien lu pour $pkg"
                 }
+                metaFile.writeText(meta.toString())
+                sendApps(list, meta, true)
+            }
+            // Secours : logo et nom depuis la fiche Google Play (Internet du téléphone)
+            val missing = list.filter { val m = meta.optJSONObject(it.first); m == null || (!m.optBoolean("icon") && !m.optBoolean("banner")) }
+            for (app in missing) {
+                val web = fromPlay(app.first) ?: continue
+                val now = System.currentTimeMillis()
+                val o = meta.optJSONObject(app.first) ?: JSONObject()
+                if (o.optString("label").isEmpty()) o.put("label", web.first)
+                if (web.second != null) {
+                    File(imgDir, "${app.first}.i.webp").writeBytes(web.second!!)
+                    o.put("icon", true)
+                }
+                o.put("t", now)
+                meta.put(app.first, o)
+                okCount++
                 metaFile.writeText(meta.toString())
                 sendApps(list, meta, true)
             }
@@ -308,6 +325,23 @@ class MainActivity : Activity() {
         val got = exec("md5sum $dst 2>/dev/null")?.toString(Charsets.UTF_8)?.substringBefore(' ')?.trim()
         return got == want
     }
+
+    /** Nom et logo d'une appli depuis sa fiche Google Play. */
+    private fun fromPlay(pkg: String): Pair<String, ByteArray?>? = try {
+        fun get(u: String): ByteArray {
+            val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 6000; c.readTimeout = 8000
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            c.setRequestProperty("Accept-Language", "fr-FR,fr")
+            try { if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode); c.inputStream.readBytes() } finally { c.disconnect() }
+        }
+        val html = get("https://play.google.com/store/apps/details?id=$pkg&hl=fr").toString(Charsets.UTF_8)
+        fun meta(prop: String) = Regex("<meta[^>]+property=\"$prop\"[^>]+content=\"([^\"]+)\"").find(html)?.groupValues?.get(1)
+        val title = (meta("og:title") ?: "").replace(Regex("\\s*[-–]\\s*(Applications|Apps) (sur|on) Google Play.*$"), "")
+            .replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", "\"").trim()
+        val img = meta("og:image")?.replace("&amp;", "&")?.let { u -> try { get(u.substringBefore('=') + "=s144-rw") } catch (_: Exception) { null } }
+        if (title.isEmpty() && img == null) null else Pair(title, img)
+    } catch (_: Exception) { null }
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
