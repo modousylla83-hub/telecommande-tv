@@ -894,6 +894,9 @@ if(!store.get('seed_canal_sport',false)){ store.set('seed_canal_sport',true);
   if(!pins.some(p=>/canal\+ ?sport/i.test(p.v))){ pins.unshift({t:'search',v:'Canal+ Sport'}); store.set('tvPins',pins) } }
 if(!store.get('seed_cfoot',false)){ store.set('seed_cfoot',true);
   if(!pins.some(p=>p.n==='4887')){ pins.unshift({t:'watch',v:'FR| CANAL+ FOOT FHD',n:'4887'}); store.set('tvPins',pins) } }
+if(!store.get('seed_list1',false)){ store.set('seed_list1',true);
+  ['beIN Sports 2','beIN Sports 1','Canal+ Cinema'].forEach(v=>{ if(!pins.some(p=>p.v.toLowerCase().replace('é','e').includes(v.toLowerCase()))) pins.push({t:'search',v}) });
+  store.set('tvPins',pins) }
 renderHist(); renderPins();
 hist.forEach(h=>{ if(h.t==='watch') learn(h.v,h.n) }); pins.forEach(p=>{ if(p.t==='watch') learn(p.v,p.n) });
 
