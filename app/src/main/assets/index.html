@@ -796,23 +796,29 @@ $('#q').oninput=render; $('#reload').onclick=()=>{(A.refreshApps||A.apps).call(A
 
 /* ---- Suggestions : chaînes déjà vues sur la télé ---- */
 let known=store.get('tvKnown',{});   // nom -> {n:numéro ou '', at}
+const COMMON=["RTS 1", "RTS 2", "2STV", "TFM", "Sen TV", "7TV", "Walf TV", "iTV", "Touba TV", "Al Mouridiyyah TV", "Lamp Fall TV", "Dakaractu TV", "TF1", "France 2", "France 3", "France 5", "M6", "Arte", "W9", "TMC", "C8", "TFX", "6ter", "Gulli", "Canal+", "Canal+ Sport", "Canal+ Foot", "Canal+ Sport 360", "Canal+ Cinéma", "Canal+ Séries", "Canal+ Docs", "Canal+ Kids", "beIN Sports 1", "beIN Sports 2", "beIN Sports 3", "RMC Sport 1", "RMC Sport 2", "Eurosport 1", "Eurosport 2", "L'Équipe", "Sport+", "Infosport+", "DAZN", "BFMTV", "CNews", "LCI", "franceinfo", "France 24", "TV5Monde", "Euronews", "Al Jazeera", "CNN", "BBC News", "A+ Ivoire", "Novelas TV", "Nollywood TV", "Trace Africa", "Trace Urban", "Africa 24", "Canal+ Afrique", "RTI 1", "ORTM", "Télé Congo", "Disney Channel", "Cartoon Network", "Nickelodeon", "Boomerang", "Piwi+", "Tiji", "National Geographic", "Discovery Channel", "Ushuaïa TV", "Planète+", "MTV", "MCM", "NRJ Hits", "Mezzo", "Paramount Channel", "Novelas", "Game One", "AB1", "RTL9", "Comédie+"];
 function learn(name,num){ if(!name) return; const k=name.trim(); const o=known[k]||{};
   known[k]={n:num||o.n||'', at:Date.now()}; const keys=Object.keys(known);
   if(keys.length>600){ keys.sort((a,b)=>known[a].at-known[b].at).slice(0,keys.length-600).forEach(x=>delete known[x]) }
   store.set('tvKnown',known) }
+const hasAll=(n,words)=>{ const ws=n.split(' '); return words.every(w=>ws.some(x=>x.startsWith(w))) };
 const norm=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9+]+/g,' ').trim();
 function showSugg(){
   const q=norm($('#tvQ').value); const box=$('#sugg');
   if(q.length<1){ box.classList.remove('on'); return }
   const words=q.split(' ');
-  const list=Object.keys(known).filter(k=>{ const n=norm(k); return words.every(w=>n.includes(w)) || (known[k].n||'').startsWith(q) })
-    .sort((a,b)=>(known[b].n?1:0)-(known[a].n?1:0) || known[b].at-known[a].at).slice(0,8);
+  const list=Object.keys(known).filter(k=>{ const n=norm(k); return hasAll(n,words) || (known[k].n||'').startsWith(q) })
+    .sort((a,b)=>(known[b].n?1:0)-(known[a].n?1:0) || known[b].at-known[a].at).slice(0,6);
+  const seenN=new Set(list.map(k=>norm(k)));
+  const common=COMMON.filter(c=>{ const n=norm(c); return hasAll(n,words) && ![...seenN].some(x=>x.includes(n)) }).slice(0,6);
   const raw=$('#tvQ').value.trim();
   box.innerHTML=list.map(k=>'<button class="sg" data-k="'+esc(k)+'"><i>'+(known[k].n||'▶')+'</i><span>'+esc(k)+'</span></button>').join('')
+    +common.map(c=>'<button class="sg" data-c="'+esc(c)+'"><i class="q">🔍</i><span>'+esc(c)+'</span></button>').join('')
     +'<button class="sg" data-q="1"><i class="q">🔍</i><span>Chercher « <b>'+esc(raw)+'</b> » sur la télé</span></button>';
   box.classList.add('on');
   $$('#sugg .sg').forEach(b=>b.onclick=()=>{ box.classList.remove('on'); $('#tvQ').value=''; $('#tvQ').blur(); A.buzz();
     if(b.dataset.q){ doSearch(raw); return }
+    if(b.dataset.c){ doSearch(b.dataset.c); return }
     const k=b.dataset.k, n=known[k].n;
     if(n){ retryNum={n}; typeDigits(n); toast(k); readChan(3800) } else { doSearch(k) } });
 }
