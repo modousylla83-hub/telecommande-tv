@@ -838,6 +838,8 @@ setInterval(()=>{ if(connected && document.visibilityState==='visible' && $('#p-
 // Ajouté à la demande de Modou (une seule fois)
 if(!store.get('seed_canal_sport',false)){ store.set('seed_canal_sport',true);
   if(!pins.some(p=>/canal\+ ?sport/i.test(p.v))){ pins.unshift({t:'search',v:'Canal+ Sport'}); store.set('tvPins',pins) } }
+if(!store.get('seed_cfoot',false)){ store.set('seed_cfoot',true);
+  if(!pins.some(p=>p.n==='4887')){ pins.unshift({t:'watch',v:'FR| CANAL+ FOOT FHD',n:'4887'}); store.set('tvPins',pins) } }
 renderHist(); renderPins();
 
 window.onVersion=v=>{
