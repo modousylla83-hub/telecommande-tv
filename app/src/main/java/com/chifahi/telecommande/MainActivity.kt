@@ -216,7 +216,7 @@ class MainActivity : Activity() {
 
     private fun readMeta(): JSONObject = try { JSONObject(metaFile.readText()) } catch (_: Exception) { JSONObject() }
 
-    private fun sendApps(list: List<Triple<String, String, Boolean>>, meta: JSONObject, busy: Boolean) {
+    private fun sendApps(list: List<Triple<String, String, Boolean>>, meta: JSONObject, busy: Boolean, err: String = "") {
         val arr = JSONArray()
         for ((pkg, cmp, tv) in list) {
             val m = meta.optJSONObject(pkg)
@@ -229,7 +229,7 @@ class MainActivity : Activity() {
             }
             arr.put(o)
         }
-        js("onApps", JSONObject().put("apps", arr).put("busy", busy))
+        js("onApps", JSONObject().put("apps", arr).put("busy", busy).put("err", err))
     }
 
     /** Liste les applis de la box, puis lit leurs vrais noms, logos et bannières. */
@@ -256,13 +256,17 @@ class MainActivity : Activity() {
             if (todo.isEmpty()) return@execute
             // envoie l'aide sur la box
             val helper = try { assets.open("boxhelper.apk").readBytes() } catch (_: Exception) { null }
-            if (helper == null) { sendApps(list, meta, false); return@execute }
+            if (helper == null) { sendApps(list, meta, false, "Aide introuvable dans l'appli"); return@execute }
             exec("echo " + Base64.encodeToString(helper, Base64.NO_WRAP) + " | base64 -d > /data/local/tmp/boxhelper.apk")
             for (chunk in todo.chunked(8)) {
                 val args = chunk.joinToString(" ") { q(it.second) }
                 val out = exec("CLASSPATH=/data/local/tmp/boxhelper.apk app_process / com.chifahi.boxhelper.Main $args")
-                    ?.toString(Charsets.UTF_8) ?: break
-                if (!out.contains("APP\t")) break
+                    ?.toString(Charsets.UTF_8)
+                if (out == null || !out.contains("APP\t")) {
+                    val why = (out ?: "pas de réponse").lines().firstOrNull { it.isNotBlank() }?.take(120) ?: "pas de réponse"
+                    sendApps(list, meta, false, "Logos impossibles : $why")
+                    return@execute
+                }
                 val now = System.currentTimeMillis()
                 for (line in out.lines()) {
                     if (!line.startsWith("APP\t")) continue

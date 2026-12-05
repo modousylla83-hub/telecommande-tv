@@ -426,7 +426,7 @@ const A = window.Android || { // aperçu hors téléphone
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},
                 set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
-let busy=false, favs = store.get('favs', []), names = store.get('names', {}), apps = store.get('apps', []), filter='tv', connected=false;
+let errMsg='', loadedOnce=false, busy=false, favs = store.get('favs', []), names = store.get('names', {}), apps = store.get('apps', []), filter='tv', connected=false;
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
 
@@ -434,7 +434,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 function go(p){
   $$('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));
   $$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-  if(p==='apps' && !apps.length) A.apps();
+  if(p==='apps' && !loadedOnce){ loadedOnce=true; A.apps(); }
 }
 $$('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
 
@@ -506,7 +506,7 @@ window.onState=s=>{
   if(s.state==='ok'||s.state==='search'){w.classList.remove('on')}
   else { w.classList.add('on'); w.innerHTML='<div class="banner'+(s.state==='pair'?' info':'')+'"><div><b>'+d[1]+'</b>'+(s.msg||d[3])+'</div></div>';
          w.onclick=()=>go('link'); }
-  if(connected && !apps.length) A.apps();
+  if(connected && !loadedOnce){ loadedOnce=true; A.apps(); }
 };
 $('#retry').onclick=()=>{ A.connect(); toast('Recherche…') };
 $('#forget').onclick=()=>{ if(confirm('Oublier cette box ? Il faudra refaire le code.')) A.forget() };
@@ -558,7 +558,7 @@ function icon(a,size){
 }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 window.onApps=r=>{
-  apps=r.apps; busy=!!r.busy; store.set('apps',apps); render(); renderFavs();
+  apps=r.apps; busy=!!r.busy; errMsg=r.err||''; store.set('apps',apps); render(); renderFavs();
 };
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -575,7 +575,7 @@ function render(){
     return '<button class="app-t card16" data-pkg="'+esc(a.pkg)+'">'+(favs.includes(a.pkg)?'<span class="star">★</span>':'')+
       (a.tv?'':'<span class="mob">mobile</span>')+'<div class="pic">'+pic+'</div><b>'+n+'</b></button>';
   };
-  $('#grid').innerHTML=(busy?'<div class="loading"><i></i>Chargement des logos…</div>':'')+(list.map(tile).join('') ||
+  $('#grid').innerHTML=(busy?'<div class="loading"><i></i>Chargement des logos…</div>':'')+(errMsg?'<div class="loading" style="color:var(--pink)">'+esc(errMsg)+'</div>':'')+(list.map(tile).join('') ||
     '<div class="empty" style="grid-column:1/-1">'+(filter==='fav'?'Pas encore de favoris. Gardez le doigt sur une appli.':'Aucune appli')+'</div>');
   $$('#grid .app-t').forEach(b=>{
     const a=apps.find(x=>x.pkg===b.dataset.pkg); let lp, long=false;
