@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private var lastShot: ByteArray? = null
     private var lastFail = 0L
     private var fixTried = false
+    private var jpegOk: Boolean? = null
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -452,15 +453,23 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun shot() {
             work.execute {
-                val png = exec("screencap -p")
-                val bmp = png?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                // JPEG direct si la box sait le faire (plus rapide), sinon PNG
+                var raw: ByteArray? = null
+                if (jpegOk != false) {
+                    raw = exec("screencap -j 2>/dev/null")
+                    jpegOk = raw != null && raw.size > 3 && raw[0] == 0xFF.toByte() && raw[1] == 0xD8.toByte()
+                    if (jpegOk != true) raw = null
+                }
+                if (raw == null) raw = exec("screencap -p")
+                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                val bmp = raw?.let { BitmapFactory.decodeByteArray(it, 0, it.size, opts) }
                 if (bmp == null) { js("onShot", JSONObject().put("ok", false)); return@execute }
-                val w = 960
+                val w = 720
                 val scaled = if (bmp.width > w) Bitmap.createScaledBitmap(bmp, w, bmp.height * w / bmp.width, true) else bmp
                 val o = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, 85, o)
+                scaled.compress(Bitmap.CompressFormat.JPEG, 70, o)
                 lastShot = o.toByteArray()
-                js("onShot", JSONObject().put("ok", true).put("w", bmp.width).put("h", bmp.height)
+                js("onShot", JSONObject().put("ok", true).put("w", bmp.width * 2).put("h", bmp.height * 2)
                     .put("b64", Base64.encodeToString(lastShot, Base64.NO_WRAP)))
             }
         }
