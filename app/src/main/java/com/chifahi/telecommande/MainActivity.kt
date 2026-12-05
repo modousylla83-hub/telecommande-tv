@@ -500,7 +500,8 @@ class MainActivity : Activity() {
                     val c = rx.find(t) ?: continue
                     num = c.groupValues[1]; name = c.groupValues[2].trim(); break
                 }
-                js("onChan", JSONObject().put("num", num).put("name", name).put("ok", x.contains("<hierarchy")))
+                js("onChan", JSONObject().put("num", num).put("name", name).put("ok", x.contains("<hierarchy"))
+                    .put("noChan", x.contains("Aucune cha")))
             }
         }
 
@@ -530,6 +531,34 @@ class MainActivity : Activity() {
                     if (arr.length() >= 40) break
                 }
                 js("onList", JSONObject().put("items", arr).put("ok", x.contains("<hierarchy")))
+            }
+        }
+
+        /** Dans Vstro : ouvre la liste des chaînes et choisit la catégorie « Tout ». */
+        @JavascriptInterface fun selectAll() {
+            work.execute {
+                fun dump() = exec("uiautomator dump --compressed /data/local/tmp/tvui.xml >/dev/null 2>&1; cat /data/local/tmp/tvui.xml; rm -f /data/local/tmp/tvui.xml")
+                    ?.toString(Charsets.UTF_8) ?: ""
+                fun find(x: String, label: String): Pair<Int, Int>? {
+                    val bnd = Regex("bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"")
+                    for (node in Regex("<node [^>]*>").findAll(x)) {
+                        val t = Regex("text=\"([^\"]*)\"").find(node.value)?.groupValues?.get(1)?.trim() ?: continue
+                        if (!t.equals(label, ignoreCase = true)) continue
+                        val b = bnd.find(node.value)?.groupValues ?: continue
+                        return Pair((b[1].toInt() + b[3].toInt()) / 2, (b[2].toInt() + b[4].toInt()) / 2)
+                    }
+                    return null
+                }
+                Thread.sleep(600)
+                var x = dump()
+                var p = find(x, "Tout")
+                if (p == null) { exec("cmd input keyevent 21"); Thread.sleep(1600); x = dump(); p = find(x, "Tout") }
+                if (p == null) { exec("cmd input keyevent 21"); Thread.sleep(1300); x = dump(); p = find(x, "Tout") }
+                if (p == null) { js("onAll", JSONObject().put("ok", false)); return@execute }
+                exec("cmd input tap ${p.first} ${p.second}")
+                Thread.sleep(1300)
+                if (find(dump(), "Tout") != null) { exec("cmd input keyevent 4"); Thread.sleep(900) }
+                js("onAll", JSONObject().put("ok", true))
             }
         }
 
