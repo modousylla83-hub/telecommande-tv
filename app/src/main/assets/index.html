@@ -915,11 +915,12 @@ renderHist(); renderPins();
 hist.forEach(h=>{ if(h.t==='watch') learn(h.v,h.n) }); pins.forEach(p=>{ if(p.t==='watch') learn(p.v,p.n) });
 
 window.onVersion=v=>{
-  $('#verLine').textContent='Version '+v.mine+(v.newer?' · nouvelle version '+v.latest+' disponible':' · à jour');
+  $('#verLine').textContent='Version '+v.mine+(v.newer?' · nouvelle version '+v.latest+' disponible':' · à jour')+' · écran '+SCREEN_VER;
   if(v.newer && store.get('skipVer','')!==v.latest){ $('#updTxt').textContent='Version '+v.latest+' : un appui pour l\'installer.'; $('#upd').classList.add('on') }
 };
 $('#updBtn').onclick=()=>{ $('#upd').classList.remove('on'); if(A.update) A.update() };
 $('#updX').onclick=()=>{ $('#upd').classList.remove('on'); const t=$('#updTxt').textContent.match(/[0-9.]+/); if(t) store.set('skipVer',t[0]) };
+const SCREEN_VER='5 déc. 15h40';
 render(); renderFavs(); A.connect();
 </script>
 </body>
