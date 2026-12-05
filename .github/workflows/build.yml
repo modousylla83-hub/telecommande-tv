@@ -24,7 +24,12 @@ jobs:
           gradle-version: "8.14.3"
 
       - name: Fabriquer l'APK
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: |
+          gradle :helper:assembleDebug --no-daemon --stacktrace
+          mkdir -p app/src/main/assets
+          cp helper/build/outputs/apk/debug/helper-debug.apk app/src/main/assets/boxhelper.apk
+          ls -l app/src/main/assets/boxhelper.apk
+          gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Renommer
         run: cp app/build/outputs/apk/release/app-release.apk TelecommandeTV.apk

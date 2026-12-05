@@ -112,7 +112,24 @@ h2 small{color:var(--sub);font-weight:500;font-size:12px;margin-left:6px}
 .chips{display:flex;gap:8px;margin-bottom:16px}
 .chip{padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--sub)}
 .chip.on{background:linear-gradient(145deg,var(--mint),var(--cyan));color:var(--bg1);font-weight:700;border-color:transparent}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 12px}
+.app-t.card16{background:none;border:0;padding:0;align-items:stretch;border-radius:0}
+.app-t.card16:active{background:none}
+.card16{display:flex;flex-direction:column;gap:7px;text-align:left;position:relative}
+.card16 .pic{width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;position:relative;
+  background:var(--card);border:1px solid var(--line);display:grid;place-items:center;transition:transform .1s,box-shadow .15s}
+.card16 .pic img.bn{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card16 .pic .blur{position:absolute;inset:-20%;width:140%;height:140%;object-fit:cover;filter:blur(22px) saturate(1.4);opacity:.55}
+.card16 .pic img.ico{position:relative;width:54px;height:54px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.card16:active .pic{transform:scale(.96);box-shadow:0 0 0 2px var(--mint)}
+.card16 b{font-size:12.5px;font-weight:600;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card16 .star{position:absolute;top:7px;right:8px;z-index:2;color:var(--yellow);font-size:13px;text-shadow:0 1px 4px #000}
+.card16 .mob{position:absolute;top:7px;left:8px;z-index:2;font-size:9.5px;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px}
+.loading{grid-column:1/-1;font-size:12.5px;color:var(--sub);display:flex;align-items:center;gap:8px;margin:-4px 2px 4px}
+.loading i{width:12px;height:12px;border-radius:50%;border:2px solid var(--mint);border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ic img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.ic.real{background:none!important;box-shadow:0 6px 16px rgba(0,0,0,.3)}
 .app-t{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 8px 12px;
   display:flex;flex-direction:column;align-items:center;gap:10px;position:relative}
 .app-t:active{background:var(--card2)}
@@ -409,7 +426,7 @@ const A = window.Android || { // aperçu hors téléphone
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},
                 set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
-let favs = store.get('favs', []), names = store.get('names', {}), apps = store.get('apps', []), filter='tv', connected=false;
+let busy=false, favs = store.get('favs', []), names = store.get('names', {}), apps = store.get('apps', []), filter='tv', connected=false;
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
 
@@ -525,7 +542,7 @@ const KNOWN = {'org.xbmc.kodi':'Kodi','com.google.android.youtube.tv':'YouTube',
   'com.android.documentsui':'Fichiers','com.google.android.gm':'Gmail','com.whatsapp':'WhatsApp'};
 const SKIP = new Set(['com','org','net','tv','android','app','apps','mobile','client','main','free','pro','google','www','io','me','livingroom']);
 function nameOf(a){
-  if(names[a.pkg]) return names[a.pkg]; if(KNOWN[a.pkg]) return KNOWN[a.pkg];
+  if(names[a.pkg]) return names[a.pkg]; if(a.label) return a.label; if(KNOWN[a.pkg]) return KNOWN[a.pkg];
   if(/expressvpn/.test(a.pkg)) return 'ExpressVPN';
   const parts=a.pkg.split('.').filter(p=>!SKIP.has(p.toLowerCase()));
   const p=(parts[parts.length-1]||a.pkg).replace(/[_-]+/g,' ');
@@ -533,6 +550,7 @@ function nameOf(a){
 }
 const GR=[['#00E5A0','#00B8FF'],['#8B5CFF','#00B8FF'],['#FF4D8D','#FF9F1C'],['#FF9F1C','#FFD23F'],['#00B8FF','#6C63FF'],['#FF4D8D','#8B5CFF'],['#19D49A','#6C63FF']];
 function icon(a,size){
+  if(a.icon) return '<div class="ic real" style="'+(size?'width:'+size+'px;height:'+size+'px;':'')+'"><img src="'+a.icon+'" alt=""></div>';
   let h=0; for(const ch of a.pkg) h=(h*31+ch.charCodeAt(0))>>>0;
   const g=GR[h%GR.length], n=nameOf(a);
   const ini=n.replace(/[^A-Za-z0-9À-ÿ+ ]/g,'').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
@@ -540,7 +558,7 @@ function icon(a,size){
 }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 window.onApps=r=>{
-  apps=r.apps.map(a=>({pkg:a.pkg,cmp:a.cmp,tv:a.tv})); store.set('apps',apps); render(); renderFavs();
+  apps=r.apps; busy=!!r.busy; store.set('apps',apps); render(); renderFavs();
 };
 function render(){
   const q=$('#q').value.trim().toLowerCase();
@@ -548,10 +566,17 @@ function render(){
   if(q) list=list.filter(a=>nameOf(a).toLowerCase().includes(q)||a.pkg.includes(q));
   list.sort((a,b)=>nameOf(a).localeCompare(nameOf(b),'fr'));
   $('#appCount').textContent=apps.length?apps.length+' applis · touchez pour ouvrir':'Connectez la box pour voir les applis';
-  $('#grid').innerHTML=list.map(a=>'<button class="app-t" data-pkg="'+esc(a.pkg)+'">'+
-    (favs.includes(a.pkg)?'<span class="star">★</span>':'')+(a.tv?'':'<span class="mob">mobile</span>')+
-    icon(a)+'<b>'+esc(nameOf(a))+'</b></button>').join('') ||
-    '<div class="empty" style="grid-column:1/-1">'+(filter==='fav'?'Pas encore de favoris. Gardez le doigt sur une appli.':'Aucune appli')+'</div>';
+  const tile=a=>{
+    const n=esc(nameOf(a));
+    let pic;
+    if(a.banner) pic='<img class="bn" src="'+a.banner+'" alt="">';
+    else if(a.icon) pic='<img class="blur" src="'+a.icon+'" alt=""><img class="ico" src="'+a.icon+'" alt="">';
+    else pic=icon(a,54);
+    return '<button class="app-t card16" data-pkg="'+esc(a.pkg)+'">'+(favs.includes(a.pkg)?'<span class="star">★</span>':'')+
+      (a.tv?'':'<span class="mob">mobile</span>')+'<div class="pic">'+pic+'</div><b>'+n+'</b></button>';
+  };
+  $('#grid').innerHTML=(busy?'<div class="loading"><i></i>Chargement des logos…</div>':'')+(list.map(tile).join('') ||
+    '<div class="empty" style="grid-column:1/-1">'+(filter==='fav'?'Pas encore de favoris. Gardez le doigt sur une appli.':'Aucune appli')+'</div>');
   $$('#grid .app-t').forEach(b=>{
     const a=apps.find(x=>x.pkg===b.dataset.pkg); let lp, long=false;
     b.addEventListener('pointerdown',()=>{long=false;lp=setTimeout(()=>{long=true;A.buzz();appMenu(a)},550)});
@@ -577,7 +602,7 @@ function renderFavs(){
   $$('#favs .fav').forEach(b=>b.onclick=()=>{A.launch(b.dataset.cmp);A.buzz()});
 }
 $$('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;$$('.chip').forEach(x=>x.classList.toggle('on',x===c));render()});
-$('#q').oninput=render; $('#reload').onclick=()=>{A.apps();toast('Mise à jour…')};
+$('#q').oninput=render; $('#reload').onclick=()=>{(A.refreshApps||A.apps).call(A);toast('Mise à jour des logos…')};
 
 render(); renderFavs(); A.connect();
 </script>

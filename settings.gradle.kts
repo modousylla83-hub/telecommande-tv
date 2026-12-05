@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "TelecommandeTV"
 include(":app")
+include(":helper")

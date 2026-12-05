@@ -24,6 +24,7 @@ import io.github.muntashirakon.adb.AdbStream
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.OutputStream
 import java.text.Normalizer
 import java.util.concurrent.Executors
@@ -53,6 +54,7 @@ class MainActivity : Activity() {
         web.overScrollMode = View.OVER_SCROLL_NEVER
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        web.settings.allowFileAccess = true
         web.webViewClient = WebViewClient()
         web.webChromeClient = WebChromeClient()
         web.addJavascriptInterface(Bridge(), "Android")
@@ -209,6 +211,79 @@ class MainActivity : Activity() {
         } catch (_: Exception) { null }
     }
 
+    private val metaFile by lazy { File(filesDir, "apps.json") }
+    private val imgDir by lazy { File(filesDir, "img").apply { mkdirs() } }
+
+    private fun readMeta(): JSONObject = try { JSONObject(metaFile.readText()) } catch (_: Exception) { JSONObject() }
+
+    private fun sendApps(list: List<Triple<String, String, Boolean>>, meta: JSONObject, busy: Boolean) {
+        val arr = JSONArray()
+        for ((pkg, cmp, tv) in list) {
+            val m = meta.optJSONObject(pkg)
+            val o = JSONObject().put("pkg", pkg).put("cmp", cmp).put("tv", tv)
+            if (m != null) {
+                o.put("label", m.optString("label"))
+                val v = m.optLong("t")
+                if (m.optBoolean("icon")) o.put("icon", "file://" + File(imgDir, "$pkg.i.webp").path + "?v=$v")
+                if (m.optBoolean("banner")) o.put("banner", "file://" + File(imgDir, "$pkg.b.webp").path + "?v=$v")
+            }
+            arr.put(o)
+        }
+        js("onApps", JSONObject().put("apps", arr).put("busy", busy))
+    }
+
+    /** Liste les applis de la box, puis lit leurs vrais noms, logos et bannières. */
+    private fun loadApps(force: Boolean) {
+        work.execute {
+            val list = mutableListOf<Triple<String, String, Boolean>>()
+            val seen = HashSet<String>()
+            val rx = Regex("^\\s*([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)\\s*$")
+            for ((cat, tv) in listOf("android.intent.category.LEANBACK_LAUNCHER" to true,
+                                     "android.intent.category.LAUNCHER" to false)) {
+                val out = exec("cmd package query-activities --brief -a android.intent.action.MAIN -c $cat")
+                    ?.toString(Charsets.UTF_8) ?: continue
+                for (line in out.lines()) {
+                    val m = rx.find(line) ?: continue
+                    val pkg = m.groupValues[1]
+                    if (pkg == packageName || !seen.add(pkg)) continue
+                    list.add(Triple(pkg, "$pkg/${m.groupValues[2]}", tv))
+                }
+            }
+            if (list.isEmpty()) { js("onApps", JSONObject().put("apps", JSONArray()).put("busy", false)); return@execute }
+            val meta = readMeta()
+            val todo = list.filter { force || !meta.has(it.first) }
+            sendApps(list, meta, todo.isNotEmpty())
+            if (todo.isEmpty()) return@execute
+            // envoie l'aide sur la box
+            val helper = try { assets.open("boxhelper.apk").readBytes() } catch (_: Exception) { null }
+            if (helper == null) { sendApps(list, meta, false); return@execute }
+            exec("echo " + Base64.encodeToString(helper, Base64.NO_WRAP) + " | base64 -d > /data/local/tmp/boxhelper.apk")
+            for (chunk in todo.chunked(8)) {
+                val args = chunk.joinToString(" ") { q(it.second) }
+                val out = exec("CLASSPATH=/data/local/tmp/boxhelper.apk app_process / com.chifahi.boxhelper.Main $args")
+                    ?.toString(Charsets.UTF_8) ?: break
+                if (!out.contains("APP\t")) break
+                val now = System.currentTimeMillis()
+                for (line in out.lines()) {
+                    if (!line.startsWith("APP\t")) continue
+                    val f = line.split("\t")
+                    if (f.size < 5) continue
+                    val pkg = f[1].substringBefore('/')
+                    val o = JSONObject().put("label", f[2]).put("t", now)
+                    fun save(b64: String, suffix: String): Boolean = try {
+                        if (b64.isEmpty()) false
+                        else { File(imgDir, "$pkg.$suffix.webp").writeBytes(Base64.decode(b64, Base64.DEFAULT)); true }
+                    } catch (_: Exception) { false }
+                    o.put("icon", save(f[3], "i")).put("banner", save(f[4], "b"))
+                    meta.put(pkg, o)
+                }
+                metaFile.writeText(meta.toString())
+                sendApps(list, meta, true)
+            }
+            sendApps(list, meta, false)
+        }
+    }
+
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
     inner class Bridge {
@@ -269,25 +344,8 @@ class MainActivity : Activity() {
             else run("monkey -p " + q(cmp) + " -c android.intent.category.LEANBACK_LAUNCHER 1 || monkey -p " + q(cmp) + " 1")
         }
 
-        @JavascriptInterface fun apps() {
-            work.execute {
-                val arr = JSONArray()
-                val seen = HashSet<String>()
-                val rx = Regex("^\\s*([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)\\s*$")
-                for ((cat, tv) in listOf("android.intent.category.LEANBACK_LAUNCHER" to true,
-                                         "android.intent.category.LAUNCHER" to false)) {
-                    val out = exec("cmd package query-activities --brief -a android.intent.action.MAIN -c $cat")
-                        ?.toString(Charsets.UTF_8) ?: continue
-                    for (line in out.lines()) {
-                        val m = rx.find(line) ?: continue
-                        val pkg = m.groupValues[1]
-                        if (!seen.add(pkg)) continue
-                        arr.put(JSONObject().put("pkg", pkg).put("cmp", "$pkg/${m.groupValues[2]}").put("tv", tv))
-                    }
-                }
-                js("onApps", JSONObject().put("apps", arr))
-            }
-        }
+        @JavascriptInterface fun apps() { loadApps(false) }
+        @JavascriptInterface fun refreshApps() { loadApps(true) }
 
         @JavascriptInterface fun shot() {
             work.execute {
