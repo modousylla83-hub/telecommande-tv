@@ -258,6 +258,8 @@ class MainActivity : Activity() {
             val helper = try { assets.open("boxhelper.apk").readBytes() } catch (_: Exception) { null }
             if (helper == null) { sendApps(list, meta, false, "Aide introuvable dans l'appli"); return@execute }
             if (!pushHelper(helper)) { sendApps(list, meta, false, "Logos impossibles : envoi de l'aide sur la box échoué"); return@execute }
+            var okCount = 0
+            var firstErr = ""
             for (chunk in todo.chunked(5)) {
                 val args = chunk.joinToString(" ") { q(it.second) }
                 val out = exec("CLASSPATH=/data/local/tmp/boxhelper.apk app_process / com.chifahi.boxhelper.Main $args 2>&1")
@@ -280,12 +282,13 @@ class MainActivity : Activity() {
                         else { File(imgDir, "$pkg.$suffix.webp").writeBytes(Base64.decode(b64, Base64.DEFAULT)); true }
                     } catch (_: Exception) { false }
                     o.put("icon", save(f[3], "i")).put("banner", save(f[4], "b"))
-                    meta.put(pkg, o)
+                    if (f[2].isNotEmpty() || o.optBoolean("icon") || o.optBoolean("banner")) { meta.put(pkg, o); okCount++ }
+                    else if (firstErr.isEmpty()) firstErr = f.getOrNull(5)?.takeIf { it.isNotBlank() } ?: "rien lu pour $pkg"
                 }
                 metaFile.writeText(meta.toString())
                 sendApps(list, meta, true)
             }
-            sendApps(list, meta, false)
+            sendApps(list, meta, false, if (okCount == 0 && firstErr.isNotEmpty()) "Logos impossibles : " + firstErr.take(160) else "")
         }
     }
 
