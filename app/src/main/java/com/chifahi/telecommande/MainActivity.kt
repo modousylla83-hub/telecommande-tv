@@ -444,6 +444,9 @@ class MainActivity : Activity() {
             }
         }
 
+        /** Touche l'écran de la télé à cet endroit (en pixels de la télé). */
+        @JavascriptInterface fun tap(x: Int, y: Int) { run("cmd input tap $x $y") }
+
         @JavascriptInterface fun apps() { loadApps(false) }
         @JavascriptInterface fun refreshApps() { loadApps(true) }
 
@@ -452,12 +455,12 @@ class MainActivity : Activity() {
                 val png = exec("screencap -p")
                 val bmp = png?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                 if (bmp == null) { js("onShot", JSONObject().put("ok", false)); return@execute }
-                val w = 1280
+                val w = 960
                 val scaled = if (bmp.width > w) Bitmap.createScaledBitmap(bmp, w, bmp.height * w / bmp.width, true) else bmp
                 val o = ByteArrayOutputStream()
                 scaled.compress(Bitmap.CompressFormat.JPEG, 85, o)
                 lastShot = o.toByteArray()
-                js("onShot", JSONObject().put("ok", true)
+                js("onShot", JSONObject().put("ok", true).put("w", bmp.width).put("h", bmp.height)
                     .put("b64", Base64.encodeToString(lastShot, Base64.NO_WRAP)))
             }
         }

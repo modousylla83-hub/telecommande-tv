@@ -295,6 +295,16 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
 .tbig:active,.tbig.press{background:var(--card2);transform:scale(.96)}
 .tbig.ok2{min-height:84px;background:linear-gradient(145deg,var(--mint),var(--cyan));color:var(--bg1);font-weight:700;font-size:13px}
 .tbig.ok2 svg{color:var(--bg1)}
+.screen{margin-top:12px}
+.scr{position:relative;width:100%;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line);
+  display:grid;place-items:center;color:var(--sub);font-size:13px;touch-action:manipulation}
+.scr img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:none}
+.scr.load::after{content:"";position:absolute;top:10px;right:10px;width:14px;height:14px;border-radius:50%;border:2px solid var(--mint);border-right-color:transparent;animation:spin .8s linear infinite}
+.tapdot{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;border:3px solid var(--mint);box-shadow:0 0 18px var(--mint);opacity:0;pointer-events:none}
+.tapdot.on{animation:tapd .6s ease-out}
+@keyframes tapd{from{opacity:1;transform:scale(.5)}to{opacity:0;transform:scale(1.3)}}
+.scrbar{display:flex;justify-content:space-between;align-items:center;margin:6px 4px 0}
+.scrbar small{font-size:11.5px;color:var(--sub)} .scrbar button{font-size:12.5px;color:var(--mint);font-weight:700}
 .numshow{height:60px;border-radius:16px;background:var(--bg1);border:1px solid var(--line);display:grid;place-items:center;font-size:30px;font-weight:800;letter-spacing:4px}
 .nav button{font-size:10.5px}
 </style>
@@ -378,6 +388,11 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="tvQ" placeholder="Chercher une chaîne (ex. Canal+ Foot)" enterkeyhint="search">
     <button id="tvGo" aria-label="Chercher"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+
+  <div class="screen" id="tvScreen">
+    <div class="scr" id="scr"><span id="scrMsg">Touchez pour voir l'écran de la télé</span><img id="scrImg" alt=""><div class="tapdot" id="tapDot"></div></div>
+    <div class="scrbar"><small>Touchez l'image pour choisir sur la télé</small><button id="scrRef">↻ Actualiser</button></div>
   </div>
 
   <div class="hhead" id="pinHead" style="display:none"><b>Mes chaînes</b><small style="color:var(--sub);font-size:11.5px">appui long pour retirer</small></div>
@@ -517,7 +532,7 @@ details{margin-top:12px} summary{font-size:13px;color:var(--sub);cursor:pointer;
 <script>
 const A = window.Android || { // aperçu hors téléphone
   connect(){setTimeout(()=>onState({state:'ok',ip:'192.168.1.197'}),400)}, key(){}, longKey(){}, cmd(){}, text(){},
-  launch(){}, buzz(){}, forget(){}, saveShot(){return true}, shot(){}, digits(){}, tvSearch(){},
+  launch(){}, buzz(){}, forget(){}, saveShot(){return true}, shot(){}, digits(){}, tvSearch(){}, tap(){},
   now(){setTimeout(()=>onNow({pkg:'com.vstro.player',title:'FR| CANAL+ FOOT FHD'}),200)},
   pair(){onPair({step:'Recherche de la box…'})},
   apps(){setTimeout(()=>onApps({apps:[
@@ -539,13 +554,14 @@ function go(p){
   $$('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));
   $$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   if(p==='apps' && !loadedOnce){ loadedOnce=true; A.apps(); }
-  if(p==='tv'){ if(!apps.length&&!loadedOnce){loadedOnce=true;A.apps()} if(A.now) A.now(); }
+  if(p==='tv'){ if(!apps.length&&!loadedOnce){loadedOnce=true;A.apps()} if(A.now) A.now(); if(connected) tvShot(300); }
 }
 $$('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
 
 /* ---- Boutons de touches (avec répétition si on garde le doigt) ---- */
 function bindKey(el){
-  const fire=()=>{ if(el.dataset.cmd) A.cmd(el.dataset.cmd); else A.key(+el.dataset.key); A.buzz(); };
+  const fire=()=>{ if(el.dataset.cmd) A.cmd(el.dataset.cmd); else A.key(+el.dataset.key); A.buzz();
+    if(el.closest('#p-tv')) tvShot(1500); };
   let t1,t2;
   const stop=()=>{clearTimeout(t1);clearInterval(t2);el.classList.remove('press')};
   el.addEventListener('pointerdown',e=>{
@@ -587,10 +603,24 @@ $('#kbBtn').onclick=()=>{ sheet('kbSheet'); setTimeout(()=>$('#kbIn').focus(),25
 const sendText=()=>{ const v=$('#kbIn').value; if(v){A.text(v);A.buzz();$('#kbIn').value='';toast('Envoyé sur la télé')} };
 $('#kbSend').onclick=sendText; $('#kbIn').addEventListener('keydown',e=>{if(e.key==='Enter')sendText()});
 $('#shotBtn').onclick=()=>{ sheet('shotSheet'); takeShot() };
-function takeShot(){ const i=$('#shotImg'); i.style.backgroundImage=''; i.textContent='Capture en cours…'; A.shot(); }
+function takeShot(){ shotFor='sheet'; const i=$('#shotImg'); i.style.backgroundImage=''; i.textContent='Capture en cours…'; A.shot(); }
 $('#shotAgain').onclick=takeShot;
 $('#shotSave').onclick=()=>toast(A.saveShot()?'Enregistrée dans la galerie':'Rien à enregistrer');
-window.onShot=r=>{ const i=$('#shotImg'); if(r.ok){i.textContent='';i.style.backgroundImage='url(data:image/jpeg;base64,'+r.b64+')'} else i.textContent='Capture impossible' };
+let shotFor='sheet', tvW=1920, tvH=1080, shotT=null;
+function tvShot(delay){ clearTimeout(shotT); shotT=setTimeout(()=>{ shotFor='tv'; $('#scr').classList.add('load'); A.shot() }, delay||0) }
+$('#scr').addEventListener('click',e=>{
+  const img=$('#scrImg'); if(img.style.display!=='block'){ tvShot(0); return }
+  const r=$('#scr').getBoundingClientRect(), fx=(e.clientX-r.left)/r.width, fy=(e.clientY-r.top)/r.height;
+  A.tap(Math.round(fx*tvW), Math.round(fy*tvH)); A.buzz();
+  const d=$('#tapDot'); d.style.left=(fx*100)+'%'; d.style.top=(fy*100)+'%'; d.classList.remove('on'); void d.offsetWidth; d.classList.add('on');
+  tvShot(1600);
+});
+$('#scrRef').onclick=()=>tvShot(0);
+window.onShot=r=>{
+  if(shotFor==='tv'){ shotFor='sheet'; $('#scr').classList.remove('load');
+    if(r.ok){ tvW=r.w||1920; tvH=r.h||1080; const i=$('#scrImg'); i.src='data:image/jpeg;base64,'+r.b64; i.style.display='block'; $('#scrMsg').style.display='none' }
+    else toast('Capture impossible'); return }
+  const i=$('#shotImg'); if(r.ok){i.textContent='';i.style.backgroundImage='url(data:image/jpeg;base64,'+r.b64+')'} else i.textContent='Capture impossible' };
 
 /* ---- État de connexion ---- */
 const ST = {
@@ -713,7 +743,7 @@ $('#q').oninput=render; $('#reload').onclick=()=>{(A.refreshApps||A.apps).call(A
 /* ---- Écran TV (Vstro Player) ---- */
 let hist=store.get('tvHist',[]), pins=store.get('tvPins',[]), lastNow='', tvApp=null;
 const pkey=h=>h.t+':'+h.v;
-function goItem(h){ A.buzz(); if(h.t==='num'){ A.digits(h.v); toast('Chaîne '+h.v) } else doSearch(h.v) }
+function goItem(h){ A.buzz(); if(h.t==='num'){ A.digits(h.v); toast('Chaîne '+h.v); tvShot(2500) } else doSearch(h.v) }
 function renderPins(){
   $('#pinHead').style.display=pins.length?'':'none';
   $('#pins').innerHTML=pins.map((h,i)=>'<button class="pinb" data-i="'+i+'"><i>'+(h.t==='num'?'#':'▶')+'</i><span>'+esc(h.t==='num'?'Chaîne '+h.v:h.v)+'</span></button>').join('');
@@ -735,7 +765,7 @@ function renderHist(){
       toast(on?'Retiré de Mes chaînes':'Ajouté à Mes chaînes'); renderPins(); renderHist(); return }
     goItem(h) });
 }
-function doSearch(v){ v=(v||'').trim(); if(!v) return; A.tvSearch(v,true); addHist('search',v); toast('Recherche : '+v) }
+function doSearch(v){ v=(v||'').trim(); if(!v) return; A.tvSearch(v,true); addHist('search',v); toast('Recherche : '+v); tvShot(4500) }
 $('#tvGo').onclick=()=>{ doSearch($('#tvQ').value); $('#tvQ').value=''; $('#tvQ').blur() };
 $('#tvQ').addEventListener('keydown',e=>{ if(e.key==='Enter'){ doSearch($('#tvQ').value); $('#tvQ').value=''; $('#tvQ').blur() } });
 $('#hClear').onclick=()=>{ hist=[]; store.set('tvHist',hist); renderHist() };
