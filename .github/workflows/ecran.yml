@@ -1,0 +1,23 @@
+name: Publier l'écran
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/index.html']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mettre l'écran en ligne (sans retard)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ecran -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create ecran -R "$GITHUB_REPOSITORY" --prerelease --title "Écran de l'appli" --notes "Écran chargé par l'appli (mis à jour automatiquement)."
+          gh release upload ecran docs/index.html --clobber -R "$GITHUB_REPOSITORY"

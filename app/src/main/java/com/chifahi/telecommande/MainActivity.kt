@@ -73,17 +73,49 @@ class MainActivity : Activity() {
                 if (accept != null) c.setRequestProperty("Accept", accept)
                 try { if (c.responseCode == 200) c.inputStream.readBytes().toString(Charsets.UTF_8) else null } finally { c.disconnect() }
             } catch (_: Exception) { null }
-            val fresh = get("https://api.github.com/repos/modousylla83-hub/telecommande-tv/contents/docs/index.html?ref=main",
-                            "application/vnd.github.raw")
-                ?: get("https://raw.githubusercontent.com/modousylla83-hub/telecommande-tv/main/docs/index.html?t=" + System.currentTimeMillis(), null)
-            val html = fresh?.takeIf { it.contains("<html") && it.contains("Android") }
+            val html = fetchUi()
             if (html != null) try { cache.writeText(html) } catch (_: Exception) {}
             val use = html ?: (if (cache.exists()) cache.readText() else null)
+            shownUi = use
+            lastUiCheck = System.currentTimeMillis()
             runOnUiThread {
                 if (use != null) web.loadDataWithBaseURL("file:///android_asset/", use, "text/html", "utf-8", null)
                 else web.loadUrl("file:///android_asset/index.html")
             }
             checkUpdate()
+        }.start()
+    }
+
+    private var shownUi: String? = null
+    private var lastUiCheck = 0L
+
+    /** Écran le plus récent : lien de publication (sans retard), sinon API GitHub, sinon raw. */
+    private fun fetchUi(): String? {
+        fun get(u: String, accept: String?): String? = try {
+            val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 4000; c.readTimeout = 8000
+            c.useCaches = false
+            c.setRequestProperty("Cache-Control", "no-cache")
+            if (accept != null) c.setRequestProperty("Accept", accept)
+            try { if (c.responseCode == 200) c.inputStream.readBytes().toString(Charsets.UTF_8) else null } finally { c.disconnect() }
+        } catch (_: Exception) { null }
+        val t = System.currentTimeMillis()
+        val r = get("https://github.com/modousylla83-hub/telecommande-tv/releases/download/ecran/index.html?t=$t", null)
+            ?: get("https://api.github.com/repos/modousylla83-hub/telecommande-tv/contents/docs/index.html?ref=main", "application/vnd.github.raw")
+            ?: get("https://raw.githubusercontent.com/modousylla83-hub/telecommande-tv/main/docs/index.html?t=$t", null)
+        return r?.takeIf { it.contains("<html") && it.contains("Android") }
+    }
+
+    /** En revenant sur l'appli : si l'écran a changé en ligne, on le recharge. */
+    private fun refreshUiIfChanged() {
+        if (System.currentTimeMillis() - lastUiCheck < 20000) return
+        lastUiCheck = System.currentTimeMillis()
+        Thread {
+            val html = fetchUi() ?: return@Thread
+            if (html == shownUi) return@Thread
+            try { File(filesDir, "ui.html").writeText(html) } catch (_: Exception) {}
+            shownUi = html
+            runOnUiThread { web.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "utf-8", null) }
         }.start()
     }
 
@@ -104,7 +136,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::web.isInitialized) work.execute { ensure(false) }
+        if (::web.isInitialized) { work.execute { ensure(false) }; if (shownUi != null) refreshUiIfChanged() }
     }
 
     override fun onDestroy() {
